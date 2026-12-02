@@ -1,0 +1,554 @@
+{
+    "description": "Ampere Lite: aggressive culling, TBDR-friendly rendering and Distant-Horizons-style LOD. Every optimisation family is a separate section.",
+    "properties": {
+        "adaptive": {
+            "default": {
+                "dynamicResolution": true,
+                "enabled": true,
+                "minEntityScale": 0.5,
+                "minLodScale": 0.4000000059604645,
+                "minResolutionScale": 0.6000000238418579,
+                "targetFrameMs": 16.600000381469727,
+                "windowFrames": 90
+            },
+            "description": "Frame-time driven LOD/entity/resolution scaling.",
+            "properties": {
+                "dynamicResolution": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "enabled": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "minEntityScale": {
+                    "default": 0.5,
+                    "type": "number"
+                },
+                "minLodScale": {
+                    "default": 0.4000000059604645,
+                    "type": "number"
+                },
+                "minResolutionScale": {
+                    "default": 0.6000000238418579,
+                    "type": "number"
+                },
+                "targetFrameMs": {
+                    "default": 16.600000381469727,
+                    "type": "number"
+                },
+                "windowFrames": {
+                    "default": 90,
+                    "type": "integer"
+                }
+            },
+            "title": "Adaptive quality",
+            "type": "object"
+        },
+        "culling": {
+            "default": {
+                "frontToBackSort": true,
+                "frustum": true,
+                "gpuDriven": true,
+                "hzb": true,
+                "hzbIntervalFrames": 2,
+                "occlusionQueries": true,
+                "queryLatencyFrames": 3,
+                "reverseZ": false,
+                "temporalMaxReuseFrames": 2,
+                "temporalReuse": true
+            },
+            "description": "Frustum, HZB, GPU-driven draws, temporal reuse, occlusion queries, sorting.",
+            "properties": {
+                "frontToBackSort": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "frustum": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "gpuDriven": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "hzb": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "hzbIntervalFrames": {
+                    "default": 2,
+                    "type": "integer"
+                },
+                "occlusionQueries": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "queryLatencyFrames": {
+                    "default": 3,
+                    "type": "integer"
+                },
+                "reverseZ": {
+                    "default": false,
+                    "type": "boolean"
+                },
+                "temporalMaxReuseFrames": {
+                    "default": 2,
+                    "type": "integer"
+                },
+                "temporalReuse": {
+                    "default": true,
+                    "type": "boolean"
+                }
+            },
+            "title": "Culling",
+            "type": "object"
+        },
+        "distantGeneration": {
+            "default": {
+                "enabled": false,
+                "maxMultiplier": 2.0,
+                "tintProvisional": true,
+                "worldSeed": 0
+            },
+            "description": "Provisional LOD for never-generated chunks (max 2x vanilla distance).",
+            "properties": {
+                "enabled": {
+                    "default": false,
+                    "type": "boolean"
+                },
+                "maxMultiplier": {
+                    "default": 2.0,
+                    "type": "number"
+                },
+                "tintProvisional": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "worldSeed": {
+                    "default": 0,
+                    "type": "integer"
+                }
+            },
+            "title": "Distant Generation",
+            "type": "object"
+        },
+        "entities": {
+            "default": {
+                "distanceBlocks": 96.0,
+                "instancing": true,
+                "meshletCulling": true,
+                "meshletTriangles": 96,
+                "skipEntitiesInLod": true,
+                "visibilityTester": true
+            },
+            "description": "Visibility tester, instancing and meshlet culling.",
+            "properties": {
+                "distanceBlocks": {
+                    "default": 96.0,
+                    "type": "number"
+                },
+                "instancing": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "meshletCulling": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "meshletTriangles": {
+                    "default": 96,
+                    "type": "integer"
+                },
+                "skipEntitiesInLod": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "visibilityTester": {
+                    "default": true,
+                    "type": "boolean"
+                }
+            },
+            "title": "Entities",
+            "type": "object"
+        },
+        "gameBridge": {
+            "default": {
+                "applyDynamicResolution": true,
+                "autoDiscoverCameraOffsets": true,
+                "cameraPosOffset": -1,
+                "cameraSignature": "",
+                "cameraSignatures": [],
+                "chunkColorMapOffset": -1,
+                "chunkHeightmapOffset": -1,
+                "chunkLoadedSignature": "",
+                "chunkLoadedSignatures": [],
+                "chunkPosOffset": -1,
+                "dynamicResolutionSignatures": [],
+                "libraryName": "libminecraftpe.so",
+                "projMatrixOffset": -1,
+                "sniffGlMatrices": true,
+                "viewMatrixOffset": -1,
+                "worldDirectory": ""
+            },
+            "description": "Per-version signatures and struct offsets (advanced).",
+            "properties": {
+                "applyDynamicResolution": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "autoDiscoverCameraOffsets": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "cameraPosOffset": {
+                    "default": -1,
+                    "type": "integer"
+                },
+                "cameraSignature": {
+                    "default": "",
+                    "type": "string"
+                },
+                "cameraSignatures": {
+                    "default": [],
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "chunkColorMapOffset": {
+                    "default": -1,
+                    "type": "integer"
+                },
+                "chunkHeightmapOffset": {
+                    "default": -1,
+                    "type": "integer"
+                },
+                "chunkLoadedSignature": {
+                    "default": "",
+                    "type": "string"
+                },
+                "chunkLoadedSignatures": {
+                    "default": [],
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "chunkPosOffset": {
+                    "default": -1,
+                    "type": "integer"
+                },
+                "dynamicResolutionSignatures": {
+                    "default": [],
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "libraryName": {
+                    "default": "libminecraftpe.so",
+                    "type": "string"
+                },
+                "projMatrixOffset": {
+                    "default": -1,
+                    "type": "integer"
+                },
+                "sniffGlMatrices": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "viewMatrixOffset": {
+                    "default": -1,
+                    "type": "integer"
+                },
+                "worldDirectory": {
+                    "default": "",
+                    "type": "string"
+                }
+            },
+            "title": "Game bridge",
+            "type": "object"
+        },
+        "general": {
+            "default": {
+                "debugOverlay": false,
+                "enabled": true,
+                "verboseLog": false,
+                "deviceProfile": true
+            },
+            "description": "Master switch and diagnostics.",
+            "properties": {
+                "debugOverlay": {
+                    "default": false,
+                    "type": "boolean"
+                },
+                "enabled": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "verboseLog": {
+                    "default": false,
+                    "type": "boolean"
+                },
+                "deviceProfile": {
+                    "default": true,
+                    "type": "boolean"
+                }
+            },
+            "title": "General",
+            "type": "object"
+        },
+        "lod": {
+            "default": {
+                "cacheMemoryMB": 64,
+                "distanceChunks": 48,
+                "dynamicDepthBias": true,
+                "enabled": true,
+                "fadeWidth": 0.15000000596046448,
+                "levelCount": 4,
+                "lod1Chunks": 4.0,
+                "lod2Chunks": 12.0,
+                "lod3Chunks": 24.0,
+                "persistToDisk": true,
+                "vanillaDistanceChunks": 12,
+                "vramPoolMB": 512
+            },
+            "description": "Distant terrain renderer (levels, distance, VRAM pool, disk cache).",
+            "properties": {
+                "cacheMemoryMB": {
+                    "default": 64,
+                    "type": "integer"
+                },
+                "distanceChunks": {
+                    "default": 48,
+                    "type": "integer"
+                },
+                "dynamicDepthBias": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "enabled": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "fadeWidth": {
+                    "default": 0.15000000596046448,
+                    "type": "number"
+                },
+                "levelCount": {
+                    "default": 4,
+                    "type": "integer"
+                },
+                "lod1Chunks": {
+                    "default": 4.0,
+                    "type": "number"
+                },
+                "lod2Chunks": {
+                    "default": 12.0,
+                    "type": "number"
+                },
+                "lod3Chunks": {
+                    "default": 24.0,
+                    "type": "number"
+                },
+                "persistToDisk": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "vanillaDistanceChunks": {
+                    "default": 12,
+                    "type": "integer"
+                },
+                "vramPoolMB": {
+                    "default": 512,
+                    "type": "integer"
+                }
+            },
+            "title": "LOD terrain",
+            "type": "object"
+        },
+        "memoryPressure": {
+            "default": {
+                "enabled": true
+            },
+            "description": "Optional reaction to Android onTrimMemory (default on).",
+            "properties": {
+                "enabled": {
+                    "default": true,
+                    "type": "boolean"
+                }
+            },
+            "title": "Memory pressure",
+            "type": "object"
+        },
+        "power": {
+            "default": {
+                "batteryAware": true,
+                "lowBatteryPercent": 20,
+                "respectPowerSave": true,
+                "thermalAware": true,
+                "strictThermal": false
+            },
+            "description": "React to thermal status, power-save mode and battery level.",
+            "properties": {
+                "batteryAware": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "lowBatteryPercent": {
+                    "default": 20,
+                    "type": "integer"
+                },
+                "respectPowerSave": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "thermalAware": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "strictThermal": {
+                    "default": false,
+                    "type": "boolean"
+                }
+            },
+            "title": "Thermal & battery",
+            "type": "object"
+        },
+        "prefetch": {
+            "default": {
+                "enabled": true,
+                "lookAheadSeconds": 2.5,
+                "maxChunksPerFrame": 8
+            },
+            "description": "Load LODs ahead of fast camera movement.",
+            "properties": {
+                "enabled": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "lookAheadSeconds": {
+                    "default": 2.5,
+                    "type": "number"
+                },
+                "maxChunksPerFrame": {
+                    "default": 8,
+                    "type": "integer"
+                }
+            },
+            "title": "Predictive prefetch",
+            "type": "object"
+        },
+        "prepass": {
+            "default": {
+                "depthPrepass": true,
+                "predictiveEarlyZ": true
+            },
+            "description": "Two-phase depth/colour rendering and predictive Early-Z.",
+            "properties": {
+                "depthPrepass": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "predictiveEarlyZ": {
+                    "default": true,
+                    "type": "boolean"
+                }
+            },
+            "title": "Depth prepass",
+            "type": "object"
+        },
+        "sleep": {
+            "default": {
+                "enabled": true,
+                "framesToSleep": 6,
+                "rotationThresholdRad": 0.009999999776482582,
+                "translationThresholdBlocks": 0.10000000149011612
+            },
+            "description": "Skip culling while nothing moves.",
+            "properties": {
+                "enabled": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "framesToSleep": {
+                    "default": 6,
+                    "type": "integer"
+                },
+                "rotationThresholdRad": {
+                    "default": 0.009999999776482582,
+                    "type": "number"
+                },
+                "translationThresholdBlocks": {
+                    "default": 0.10000000149011612,
+                    "type": "number"
+                }
+            },
+            "title": "Sleep detection",
+            "type": "object"
+        },
+        "speculative": {
+            "default": {
+                "bitmaskCache": true,
+                "cacheMemoryMB": 32,
+                "distanceChunks": 12
+            },
+            "description": "Bitmask occupancy cache for real chunks.",
+            "properties": {
+                "bitmaskCache": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "cacheMemoryMB": {
+                    "default": 32,
+                    "type": "integer"
+                },
+                "distanceChunks": {
+                    "default": 12,
+                    "type": "integer"
+                }
+            },
+            "title": "Speculative cache",
+            "type": "object"
+        },
+        "textures": {
+            "default": {
+                "astc": true,
+                "astcBlock": 6,
+                "sparseVirtualTextures": true,
+                "svtPoolMB": 32
+            },
+            "description": "ASTC compression and sparse virtual textures.",
+            "properties": {
+                "astc": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "astcBlock": {
+                    "default": 6,
+                    "type": "integer"
+                },
+                "sparseVirtualTextures": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "svtPoolMB": {
+                    "default": 32,
+                    "type": "integer"
+                }
+            },
+            "title": "Textures",
+            "type": "object"
+        },
+        "version": {
+            "default": 1,
+            "description": "Config schema version managed by the mod.",
+            "readOnly": true,
+            "title": "Version",
+            "type": "integer"
+        }
+    },
+    "title": "Ampere Lite",
+    "type": "object"
+}

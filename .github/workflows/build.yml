@@ -1,0 +1,55 @@
+name: build
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+  release: { types: [published] }
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Device profile test
+        run: g++ -std=c++20 -Wall -I src tests/device_profile_test.cpp -o /tmp/dp && /tmp/dp
+
+  android:
+    runs-on: ubuntu-24.04
+    needs: host-tests
+    steps:
+      - uses: actions/checkout@v4
+      # The Preloader SDK headers (pl::mod, pl::memory, pl::modmenu, pl::config) are required.
+      # Set repository variable PRELOADER_REPO (e.g. owner/preloader-android) and, if it is private, secret PRELOADER_TOKEN.
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.PRELOADER_REPO }}
+          token: ${{ secrets.PRELOADER_TOKEN || github.token }}
+          path: preloader-android
+      - uses: nttld/setup-ndk@v1
+        id: ndk
+        with: { ndk-version: r28c }
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE=${{ steps.ndk.outputs.ndk-path }}/build/cmake/android.toolchain.cmake \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_shared \
+            -DPRELOADER_ANDROID_ROOT=$GITHUB_WORKSPACE/preloader-android
+      - run: cmake --build build -j
+      - name: Verify the library (exports and dependencies)
+        run: |
+          R=${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf
+          $R -d build/libamperelite.so | grep NEEDED
+          $R -W --dyn-syms build/libamperelite.so | grep -E 'PLGetModRegistration|pl.*modmenu' | head -20
+          $R -d build/libamperelite.so | grep -q 'libpreloader.so'
+          $R -W --dyn-syms build/libamperelite.so | grep -q ' DEFAULT .*PLGetModRegistration'
+      - name: Package .levipack
+        run: |
+          sudo apt-get install -y zip
+          ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip build/libamperelite.so
+          tools/package.sh build/libamperelite.so dist
+      - uses: actions/upload-artifact@v4
+        with: { name: AmpereLite-levipack, path: dist/*.levipack }
+      - name: Attach to release
+        if: github.event_name == 'release'
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/*.levipack --clobber
+        env: { GH_TOKEN: "${{ github.token }}" }
