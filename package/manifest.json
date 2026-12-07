@@ -1,0 +1,14 @@
+{
+  "type": "preload-native",
+  "name": "Frame Stabilizer",
+  "author": "dip-playzzz",
+  "description": "Experimental frame generation: after each real frame, presents one extra motion-warped frame in the middle of the frame interval (extrapolation, no added input latency). Only active while real fps * 2 fits under the screen's refresh rate.",
+  "version": "1.0.0",
+  "entry": "libframestabilizer.so",
+  "icon": "icon.png",
+  "minecraft_versions": [],
+  "overwrite_files": [
+    "icon.png"
+  ],
+  "overwrite_folders": []
+}

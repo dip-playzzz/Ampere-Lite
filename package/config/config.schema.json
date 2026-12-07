@@ -1,0 +1,72 @@
+{
+    "description": "Frame Stabilizer: experimental frame generation. Presents one extra, motion-warped frame between real frames when the real frame rate is low enough.",
+    "properties": {
+        "gen": {
+            "default": {
+                "hudProtect": true,
+                "maxOutputFps": 0,
+                "minBaseFps": 20,
+                "phase": 0.5,
+                "smoothing": 0.5,
+                "strength": 0.9
+            },
+            "description": "Motion warp strength, smoothing, timing and the frame-rate window.",
+            "properties": {
+                "hudProtect": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "maxOutputFps": {
+                    "default": 0,
+                    "type": "integer"
+                },
+                "minBaseFps": {
+                    "default": 20,
+                    "type": "integer"
+                },
+                "phase": {
+                    "default": 0.5,
+                    "type": "number"
+                },
+                "smoothing": {
+                    "default": 0.5,
+                    "type": "number"
+                },
+                "strength": {
+                    "default": 0.9,
+                    "type": "number"
+                }
+            },
+            "title": "Frame generation",
+            "type": "object"
+        },
+        "general": {
+            "default": {
+                "debugLog": false,
+                "enabled": true
+            },
+            "description": "Master switch and diagnostics.",
+            "properties": {
+                "debugLog": {
+                    "default": false,
+                    "type": "boolean"
+                },
+                "enabled": {
+                    "default": true,
+                    "type": "boolean"
+                }
+            },
+            "title": "General",
+            "type": "object"
+        },
+        "version": {
+            "default": 1,
+            "description": "Config schema version managed by the mod.",
+            "readOnly": true,
+            "title": "Version",
+            "type": "integer"
+        }
+    },
+    "title": "Frame Stabilizer",
+    "type": "object"
+}

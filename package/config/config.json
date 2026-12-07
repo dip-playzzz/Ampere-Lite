@@ -1,0 +1,15 @@
+{
+    "gen": {
+        "hudProtect": true,
+        "maxOutputFps": 0,
+        "minBaseFps": 20,
+        "phase": 0.5,
+        "smoothing": 0.5,
+        "strength": 0.9
+    },
+    "general": {
+        "debugLog": false,
+        "enabled": true
+    },
+    "version": 1
+}
