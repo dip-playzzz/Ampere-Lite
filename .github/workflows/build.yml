@@ -1,6 +1,6 @@
 name: build
 on:
-  push: { branches: [main] }
+  push: { branches: ['**'] }
   pull_request:
   workflow_dispatch:
   release: { types: [published] }
