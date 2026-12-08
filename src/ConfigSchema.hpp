@@ -11,6 +11,7 @@ template <> struct Schema<fstab::FrameStabilizerConfig> {
     if (name == "version") return {"Version", "Config schema version managed by the mod.", std::nullopt, std::nullopt, true};
     if (name == "general") return {"General", "Master switch and diagnostics.", std::nullopt, std::nullopt, false};
     if (name == "gen") return {"Frame generation", "Motion warp strength, smoothing, timing and the frame-rate window.", std::nullopt, std::nullopt, false};
+    if (name == "advanced") return {"Advanced fixes", "Independent switches for each artefact fix; turn one off to compare.", std::nullopt, std::nullopt, false};
     return {};
   }
 };

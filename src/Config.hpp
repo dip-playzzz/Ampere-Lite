@@ -16,10 +16,20 @@ struct GenConfig {
   bool hudProtect = true;           // keep HUD / touch controls (static while the scene moves) from sliding with the picture
 };
 
+// Each switch enables one independent fix, so they can be A/B tested one at a time (all on by default).
+struct AdvancedConfig {
+  bool sharpWarp = true;        // integer-pixel copy of the real frame (no resampling blur, mirrored edges) instead of bilinear sampling
+  bool lateFrameSkip = true;    // skip the extra frame when its presentation deadline cannot be met; time is taken after the real swap
+  bool strictMotion = true;     // generate only when two consecutive estimates agree and the motion is small enough to model
+  bool fenceReadback = true;    // GL fences: only consume finished read-backs (never blocks) and track their age
+  bool stableMask = true;       // HUD mask must persist for several frames and be spatially coherent
+};
+
 struct FrameStabilizerConfig {
   int version = 1;
   GeneralConfig general;
   GenConfig gen;
+  AdvancedConfig advanced;
 };
 
 }  // namespace fstab

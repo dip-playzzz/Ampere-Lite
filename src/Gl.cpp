@@ -28,7 +28,10 @@ bool load() {
   return gApi.loaded;
 }
 
-static const GLenum kCapList[7] = {GL_BLEND, GL_DEPTH_TEST, GL_CULL_FACE, GL_STENCIL_TEST, GL_SCISSOR_TEST, GL_POLYGON_OFFSET_FILL, GL_SAMPLE_ALPHA_TO_COVERAGE};
+static const GLenum kCapList[8] = {GL_BLEND, GL_DEPTH_TEST, GL_CULL_FACE, GL_STENCIL_TEST, GL_SCISSOR_TEST, GL_POLYGON_OFFSET_FILL, GL_SAMPLE_ALPHA_TO_COVERAGE, GL_DITHER};
+// Every pixel-transfer parameter that changes the memory layout of glReadPixels / glTexSubImage2D (all core in OpenGL ES 3.0).
+static const GLenum kPixelStoreList[8] = {GL_PACK_ALIGNMENT, GL_UNPACK_ALIGNMENT, GL_PACK_ROW_LENGTH, GL_PACK_SKIP_ROWS, GL_PACK_SKIP_PIXELS,
+                                          GL_UNPACK_ROW_LENGTH, GL_UNPACK_SKIP_ROWS, GL_UNPACK_SKIP_PIXELS};
 
 StateSaver::StateSaver() {
   auto& g = api();
@@ -36,7 +39,7 @@ StateSaver::StateSaver() {
   g.glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFb_); g.glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &readFb_);
   g.glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &packBuf_); g.glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpackBuf_);
   g.glGetIntegerv(GL_VIEWPORT, vp_); g.glGetIntegerv(GL_SCISSOR_BOX, sc_);
-  g.glGetIntegerv(GL_PACK_ALIGNMENT, &packAlign_); g.glGetIntegerv(GL_UNPACK_ALIGNMENT, &unpackAlign_);
+  for (int i = 0; i < kPixelStore; ++i) g.glGetIntegerv(kPixelStoreList[i], &ps_[i]);
   g.glGetBooleanv(GL_COLOR_WRITEMASK, cm_);
   for (int i = 0; i < kCaps; ++i) caps_[i] = g.glIsEnabled(kCapList[i]);
   g.glGetIntegerv(GL_ACTIVE_TEXTURE, &activeTex_);
@@ -47,7 +50,7 @@ StateSaver::StateSaver() {
   g.glActiveTexture(GLenum(activeTex_));
   // neutral state for our own work: CPU pointers (not buffer offsets) for uploads, tightly packed rows
   g.glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
-  g.glPixelStorei(GL_PACK_ALIGNMENT, 1); g.glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+  for (int i = 0; i < kPixelStore; ++i) g.glPixelStorei(kPixelStoreList[i], i < 2 ? 1 : 0);   // tightly packed, no row length, no skips
 }
 
 StateSaver::~StateSaver() {
@@ -58,7 +61,7 @@ StateSaver::~StateSaver() {
   }
   g.glActiveTexture(GLenum(activeTex_));
   g.glBindBuffer(GL_PIXEL_PACK_BUFFER, GLuint(packBuf_)); g.glBindBuffer(GL_PIXEL_UNPACK_BUFFER, GLuint(unpackBuf_));
-  g.glPixelStorei(GL_PACK_ALIGNMENT, packAlign_); g.glPixelStorei(GL_UNPACK_ALIGNMENT, unpackAlign_);
+  for (int i = 0; i < kPixelStore; ++i) g.glPixelStorei(kPixelStoreList[i], ps_[i]);
   g.glBindFramebuffer(GL_DRAW_FRAMEBUFFER, GLuint(drawFb_)); g.glBindFramebuffer(GL_READ_FRAMEBUFFER, GLuint(readFb_));
   g.glUseProgram(GLuint(prog_)); g.glBindVertexArray(GLuint(vao_));
   g.glViewport(vp_[0], vp_[1], vp_[2], vp_[3]); g.glScissor(sc_[0], sc_[1], sc_[2], sc_[3]);

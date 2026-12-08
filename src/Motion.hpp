@@ -22,13 +22,28 @@ class MotionEstimator {
   void reset();
   void push(const uint8_t* rgba);           // kTW*kTH RGBA pixels, GL row order
   bool ready() const { return mCount >= 2; }
-  MotionResult estimate();                  // previous -> current; also updates the overlay (HUD) mask
+  // previous -> current; also updates the overlay (HUD) mask. stableMask: a cell must look static for several moving frames
+  // in a row and have static neighbours before it is treated as HUD (isolated / flickering cells caused visible seams).
+  MotionResult estimate(bool stableMask = true);
   const std::array<uint8_t, kCells>& overlayMask() const { return mMask; }   // 255 = static overlay, do not warp
   const std::array<uint8_t, kCells>& currentLuma() const { return mCur; }
  private:
   std::array<uint8_t, kCells> mPrev{}, mCur{}, mMask{};
   std::array<float, kCells> mMaskF{};
+  std::array<uint8_t, kCells> mStaticCount{};
   int mCount = 0;
+};
+
+
+// Decides whether an estimate may drive an extra frame. Velocities are per real frame (thumbnail pixels, y up).
+class MotionGate {
+ public:
+  void reset() { mHave = false; mPx = mPy = 0; }
+  // gapFrames: real frames between the two thumbnails the estimate was made from.
+  bool accept(const MotionResult& r, int gapFrames, bool strict, float& vx, float& vy);
+  static constexpr float kMaxVelocity = 5.0f;   // faster turns are not a translation any more: do not generate
+ private:
+  bool mHave = false; float mPx = 0, mPy = 0;
 };
 
 }  // namespace fstab

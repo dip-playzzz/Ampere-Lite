@@ -1,4 +1,11 @@
 {
+    "advanced": {
+        "fenceReadback": true,
+        "lateFrameSkip": true,
+        "sharpWarp": true,
+        "stableMask": true,
+        "strictMotion": true
+    },
     "gen": {
         "hudProtect": true,
         "maxOutputFps": 0,

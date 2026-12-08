@@ -58,6 +58,11 @@ const std::vector<Binding>& bindings() {
     tFloat("smoothing", "Motion smoothing", &fstab::FrameStabilizerConfig::gen, &fstab::GenConfig::smoothing, 0.0f, 0.9f),
     tFloat("phase", "Extra-frame timing", &fstab::FrameStabilizerConfig::gen, &fstab::GenConfig::phase, 0.3f, 0.7f),
     tBool("hudProtect", "Keep HUD still", &fstab::FrameStabilizerConfig::gen, &fstab::GenConfig::hudProtect),
+    tBool("sharpWarp", "Fix: sharp warp (no blur)", &fstab::FrameStabilizerConfig::advanced, &fstab::AdvancedConfig::sharpWarp),
+    tBool("lateFrameSkip", "Fix: skip late extra frames", &fstab::FrameStabilizerConfig::advanced, &fstab::AdvancedConfig::lateFrameSkip),
+    tBool("strictMotion", "Fix: strict motion check", &fstab::FrameStabilizerConfig::advanced, &fstab::AdvancedConfig::strictMotion),
+    tBool("fenceReadback", "Fix: fenced read-back", &fstab::FrameStabilizerConfig::advanced, &fstab::AdvancedConfig::fenceReadback),
+    tBool("stableMask", "Fix: stable HUD mask", &fstab::FrameStabilizerConfig::advanced, &fstab::AdvancedConfig::stableMask),
   };
   return b;
 }

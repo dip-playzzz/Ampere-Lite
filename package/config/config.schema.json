@@ -1,6 +1,40 @@
 {
     "description": "Frame Stabilizer: experimental frame generation. Presents one extra, motion-warped frame between real frames when the real frame rate is low enough.",
     "properties": {
+        "advanced": {
+            "default": {
+                "fenceReadback": true,
+                "lateFrameSkip": true,
+                "sharpWarp": true,
+                "stableMask": true,
+                "strictMotion": true
+            },
+            "description": "Independent switches for each artefact fix; turn one off to compare.",
+            "properties": {
+                "fenceReadback": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "lateFrameSkip": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "sharpWarp": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "stableMask": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "strictMotion": {
+                    "default": true,
+                    "type": "boolean"
+                }
+            },
+            "title": "Advanced fixes",
+            "type": "object"
+        },
         "gen": {
             "default": {
                 "hudProtect": true,

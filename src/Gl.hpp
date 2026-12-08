@@ -14,7 +14,7 @@
   X(glGenTextures) X(glBindTexture) X(glTexStorage2D) X(glTexParameteri) X(glActiveTexture) X(glDeleteTextures) X(glTexSubImage2D) \
   X(glBindSampler) \
   X(glGenFramebuffers) X(glBindFramebuffer) X(glFramebufferTexture2D) X(glBlitFramebuffer) X(glCheckFramebufferStatus) X(glDeleteFramebuffers) \
-  X(glReadPixels) X(glPixelStorei) \
+  X(glReadPixels) X(glPixelStorei) X(glFenceSync) X(glGetSynciv) X(glDeleteSync) \
   X(glEnable) X(glDisable) X(glIsEnabled) X(glViewport) X(glScissor) X(glColorMask) \
   X(glGetIntegerv) X(glGetBooleanv) X(glGetError) X(glGetString)
 
@@ -38,9 +38,9 @@ class StateSaver {
   ~StateSaver();
   StateSaver(const StateSaver&) = delete; StateSaver& operator=(const StateSaver&) = delete;
  private:
-  static constexpr int kUnits = 2, kCaps = 7;
+  static constexpr int kUnits = 2, kCaps = 8, kPixelStore = 8;
   GLint prog_ = 0, vao_ = 0, drawFb_ = 0, readFb_ = 0, packBuf_ = 0, unpackBuf_ = 0, activeTex_ = 0;
-  GLint vp_[4] = {}, sc_[4] = {}, tex_[kUnits] = {}, smp_[kUnits] = {}, packAlign_ = 4, unpackAlign_ = 4;
+  GLint vp_[4] = {}, sc_[4] = {}, tex_[kUnits] = {}, smp_[kUnits] = {}, ps_[kPixelStore] = {};
   GLboolean cm_[4] = {1, 1, 1, 1}, caps_[kCaps] = {};
 };
 

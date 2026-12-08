@@ -5,7 +5,7 @@
 
 namespace fstab {
 
-void MotionEstimator::reset() { mCount = 0; mMaskF.fill(0.f); mMask.fill(0); }
+void MotionEstimator::reset() { mCount = 0; mMaskF.fill(0.f); mMask.fill(0); mStaticCount.fill(0); }
 
 void MotionEstimator::push(const uint8_t* rgba) {
   mPrev = mCur;
@@ -20,7 +20,7 @@ void MotionEstimator::push(const uint8_t* rgba) {
   if (mCount < 2) ++mCount;
 }
 
-MotionResult MotionEstimator::estimate() {
+MotionResult MotionEstimator::estimate(bool stableMask) {
   MotionResult r;
   if (!ready()) return r;
   // Region of interest: stay clear of the borders (search window) and of the bottom rows (hotbar / touch controls).
@@ -76,18 +76,57 @@ MotionResult MotionEstimator::estimate() {
   // Overlay (HUD) mask: cells that did not change although the scene moved are static overlays.
   const float mag = std::sqrt(r.dx * r.dx + r.dy * r.dy);
   const int rx = int(std::lround(r.dx)), ry = int(std::lround(r.dy));
-  for (int i = 0; i < kCells; ++i) mMaskF[i] *= 0.85f;
-  if (r.valid && mag >= 0.6f) {
+  const bool moving = r.valid && mag >= 0.6f;
+  if (!stableMask) {
+    for (int i = 0; i < kCells; ++i) mMaskF[i] *= 0.85f;
+    if (moving) {
+      for (int y = 0; y < kTH; ++y) for (int x = 0; x < kTW; ++x) {
+        int px = std::clamp(x - rx, 0, kTW - 1), py = std::clamp(y - ry, 0, kTH - 1);
+        int cur = mCur[y * kTW + x];
+        int still = std::abs(cur - int(mPrev[y * kTW + x]));
+        int comp = std::abs(cur - int(mPrev[py * kTW + px]));
+        if (still < 6 && comp > 14) mMaskF[y * kTW + x] = 1.f;
+      }
+    }
+  } else {
+    // A cell must look static (unchanged although the picture moved) in 3 moving frames, and at least 3 cells of its 3x3
+    // neighbourhood must agree; otherwise a flickering patch next to shifted pixels shows up as a tear.
+    if (moving) {
+      for (int y = 0; y < kTH; ++y) for (int x = 0; x < kTW; ++x) {
+        int px = std::clamp(x - rx, 0, kTW - 1), py = std::clamp(y - ry, 0, kTH - 1);
+        int cur = mCur[y * kTW + x];
+        int still = std::abs(cur - int(mPrev[y * kTW + x]));
+        int comp = std::abs(cur - int(mPrev[py * kTW + px]));
+        uint8_t& c = mStaticCount[y * kTW + x];
+        if (still < 6 && comp > 14) { if (c < 8) ++c; } else if (c > 0) --c;
+      }
+    }
+    for (int i = 0; i < kCells; ++i) mMaskF[i] *= 0.92f;
     for (int y = 0; y < kTH; ++y) for (int x = 0; x < kTW; ++x) {
-      int px = std::clamp(x - rx, 0, kTW - 1), py = std::clamp(y - ry, 0, kTH - 1);
-      int cur = mCur[y * kTW + x];
-      int still = std::abs(cur - int(mPrev[y * kTW + x]));
-      int comp = std::abs(cur - int(mPrev[py * kTW + px]));
-      if (still < 6 && comp > 14) mMaskF[y * kTW + x] = 1.f;
+      if (mStaticCount[y * kTW + x] < 3) continue;
+      int agree = 0;
+      for (int dy = -1; dy <= 1; ++dy) for (int dx = -1; dx <= 1; ++dx)
+        if (mStaticCount[std::clamp(y + dy, 0, kTH - 1) * kTW + std::clamp(x + dx, 0, kTW - 1)] >= 3) ++agree;
+      if (agree >= 4) mMaskF[y * kTW + x] = 1.f;
     }
   }
   for (int i = 0; i < kCells; ++i) mMask[i] = uint8_t(std::clamp(mMaskF[i], 0.f, 1.f) * 255.f + 0.5f);
   return r;
+}
+
+bool MotionGate::accept(const MotionResult& r, int gapFrames, bool strict, float& vx, float& vy) {
+  vx = vy = 0;
+  if (!r.valid || r.staticScene || gapFrames < 1 || gapFrames > 2) { mHave = false; return false; }
+  vx = r.dx / float(gapFrames); vy = r.dy / float(gapFrames);
+  if (!strict) { mHave = true; mPx = vx; mPy = vy; return true; }
+  const float mag = std::sqrt(vx * vx + vy * vy);
+  bool ok = mag <= kMaxVelocity && mHave;                 // two consecutive estimates are needed to compare
+  if (ok) {
+    const float pm = std::sqrt(mPx * mPx + mPy * mPy), dv = std::sqrt((vx - mPx) * (vx - mPx) + (vy - mPy) * (vy - mPy));
+    ok = dv <= std::max(0.8f, 0.35f * std::max(mag, pm));   // a sudden change means acceleration: extrapolating it would overshoot
+  }
+  mHave = true; mPx = vx; mPy = vy;                        // remembered even when rejected, so the next frame can be compared
+  return ok;
 }
 
 }  // namespace fstab
