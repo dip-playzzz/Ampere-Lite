@@ -19,6 +19,8 @@ class PredictiveEarlyZHook {
   bool onInvalidate(GLenum target, int n, const GLenum* attachments);
   void onSwap() { if (mFrameBest.valid()) mPredicted = mFrameBest; mFrameBest = {}; mEndedThisFrame = false; mViewports.clear(); }
   const Scene& predicted() const { return mPredicted; }
+  // Largest viewport seen on `fbo` this frame (the scene size); invalid if none.
+  Scene sceneOf(GLuint fbo) const { Scene s; s.fbo = fbo; for (auto& v : mViewports) if (v.fbo == fbo) { s.w = v.w; s.h = v.h; } return s; }
   bool sceneEndedThisFrame() const { return mEndedThisFrame; }
   GLuint currentFbo() const { return mCurrent; }
   static bool hasDepth(int n, const GLenum* a) {

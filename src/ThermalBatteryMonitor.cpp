@@ -10,7 +10,9 @@ PowerDecision ThermalBatteryMonitor::evaluate(const PowerState& s, const PowerCo
     // 0 NONE, 1 LIGHT, 2 MODERATE, 3 SEVERE, 4 CRITICAL, 5 EMERGENCY, 6 SHUTDOWN
     static const float caps[] = {1.f, 0.85f, 0.6f, 0.4f, 0.25f, 0.2f, 0.2f};
     static const float strictCaps[] = {1.f, 0.7f, 0.5f, 0.33f, 0.22f, 0.2f, 0.2f};   // Mali-class SoCs: back off one step earlier
-    d.qualityCap = std::min(d.qualityCap, (c.strictThermal ? strictCaps : caps)[std::clamp(s.thermalStatus, 0, 6)]);
+    const float* table = c.strictThermal ? strictCaps : caps;
+    const int level = s.thermalStatus < 0 ? 0 : (s.thermalStatus > 6 ? 6 : s.thermalStatus);
+    d.qualityCap = std::min(d.qualityCap, table[level]);
     if (s.thermalStatus >= 1) d.allowDistantGen = false;               // stop generating before the SoC starts throttling
     const int pauseAt = c.strictThermal ? 2 : 3;
     if (s.thermalStatus >= pauseAt) { d.pauseBackgroundJobs = true; d.lodLevelLimit = 1; }

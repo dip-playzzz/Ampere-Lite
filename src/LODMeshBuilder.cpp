@@ -25,11 +25,11 @@ struct Grid {
 
 uint16_t makeKey(int level, uint32_t r, uint32_t g, uint32_t b) {
   const Quant q = kQuant[level];
-  return uint16_t((r >> (8 - q.rb)) | ((g >> (8 - q.gb)) << 5) | ((b >> (8 - q.bb)) << 10));
+  return uint16_t((r >> (8 - q.rb)) | ((g >> (8 - q.gb)) << 5) | ((b >> (8 - q.bb)) << 11));   // r: 0-4, g: 5-10, b: 11-15
 }
 void keyToRGB(int level, uint16_t k, uint8_t& r, uint8_t& g, uint8_t& b) {
   const Quant q = kQuant[level];
-  r = expandBits(k & 31u, q.rb); g = expandBits((k >> 5) & 31u, q.gb); b = expandBits((k >> 10) & 31u, q.bb);
+  r = expandBits(k & 31u, q.rb); g = expandBits((k >> 5) & 63u, q.gb); b = expandBits((k >> 11) & 31u, q.bb);
 }
 
 void setBits(Grid& g, int x, int z, int cells) {   // bits [0, cells)

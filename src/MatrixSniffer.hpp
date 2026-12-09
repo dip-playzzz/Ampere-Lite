@@ -27,11 +27,19 @@ class MatrixSniffer {
   void feed(const void* data, size_t bytes);          // any upload; cheap rejection of non-matching data
   void feedMatrix(const float* m16, bool transposeFlag);
   bool latest(Mat4& view, Mat4& proj, uint64_t& generation) const;   // true once both a projection and a view were seen
+  // Camera vs model matrices: every rigid transform looks like a view matrix, but the real camera view/projection is uploaded many
+  // times per frame (every material pass) while model matrices are mostly unique. commitFrame() (once per swap) promotes the matrices
+  // seen most often since the last call (ties: the earliest) over the 'last one uploaded'. No effect if nothing was fed.
+  void commitFrame();
   bool positionPlausible() const;                      // false when the view translation is ~0 (camera-relative rendering)
   uint64_t projSeen() const { return mProjSeen.load(); }
   uint64_t viewSeen() const { return mViewSeen.load(); }
  private:
+  struct Vote { Mat4 m; int count = 0; };
+  static constexpr int kVotes = 24;
+  static void vote(Vote* v, int& n, const Mat4& m);
   mutable std::mutex mMutex; Mat4 mView, mProj; bool mHaveV = false, mHaveP = false; uint64_t mGen = 0;
+  Vote mVoteP[kVotes], mVoteV[kVotes]; int mNumP = 0, mNumV = 0;
   std::atomic<uint64_t> mProjSeen{0}, mViewSeen{0};
 };
 

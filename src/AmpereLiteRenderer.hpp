@@ -81,7 +81,7 @@ class AmpereLiteRenderer {
   bool mGlReady = false, mGlTried = false, mWorldOpen = false, mBaseReady = false;
   std::atomic<uint64_t> mChunkEvents{0};   // real chunk-loaded events seen (0 = the chunk hook is not delivering)
   std::atomic<bool> mActive{false};         // true once the LOD pipeline has data and is running
-  double mWorkMsEma = 0; uint64_t mIdleFrames = 0; bool mIdleLogged = false;
+  double mLastObserveMs = 0; double mWorkMsEma = 0; uint64_t mIdleFrames = 0; bool mIdleLogged = false;
   uint64_t mFrame = 0; double mLastSwapMs = 0; uint64_t mLastWorldTry = 0;
   Vec3 mLastCamPos; Mat4 mLastViewProjRel; int mLastW = 0, mLastH = 0;
   double mSceneMsAcc = 0; PowerDecision mPower;

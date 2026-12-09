@@ -37,12 +37,17 @@ class HZBOcclusionCuller {
   void markBuilt(uint64_t frame) { mLastBuild = frame; mBuilt = true; }
   const Mat4& builtViewProj() const { return mBuiltVP; }
   void setBuiltViewProj(const Mat4& m) { mBuiltVP = m; }
+  // The pyramid is rebuilt only every N frames, so occlusion tests must use the camera it was built with, not the current one.
+  // vpRelative = proj * rotation-only view of the build frame; cam = camera position of the build frame.
+  void setBuilt(const Mat4& vpRelative, const Vec3& cam) { mBuiltVPRel = vpRelative; mBuiltCam = cam; }
+  const Mat4& builtViewProjRel() const { return mBuiltVPRel; }
+  const Vec3& builtCam() const { return mBuiltCam; }
   // GLSL snippet shared with the culling compute shader (declares fl_hzbOccluded()).
   static const char* glslOcclusionFunction();
 
  private:
   bool mReady = false, mBuilt = false; uint64_t mLastBuild = 0; int mW = 0, mH = 0, mLevels = 0;
-  GLuint mDepthTex = 0, mDepthFbo = 0, mPyr = 0; gl::Program mBuild0, mDown; Mat4 mBuiltVP;
+  GLuint mDepthTex = 0, mDepthFbo = 0, mPyr = 0; gl::Program mBuild0, mDown; Mat4 mBuiltVP, mBuiltVPRel; Vec3 mBuiltCam;
   void resize(int w, int h);
 };
 

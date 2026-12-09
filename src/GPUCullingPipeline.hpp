@@ -27,6 +27,8 @@ struct CullFrameParams {
   bool reverseZ = false;
   bool frustum = true, useHZB = false;
   GLuint hzbTex = 0; int hzbLevels = 0, hzbW = 0, hzbH = 0;
+  Mat4 hzbViewProj;               // camera-relative view-projection the pyramid was BUILT with (may be a few frames old)
+  float hzbShift[3] = {0, 0, 0};  // current camera - build camera: moves current camera-relative boxes into the build frame's space
   float maxDistance = 0;          // 0 = unlimited
 };
 
@@ -50,6 +52,7 @@ class OcclusionQueryRing {
   void test(uint32_t groupId, const float mn[3], const float mx[3], const float (&viewProj)[16]);   // issue proxy-box query
   bool likelyVisible(uint32_t groupId) const;                       // speculative: true until proven hidden
   void forget(uint32_t groupId) { mState.erase(groupId); }
+  bool ready() const { return mReady; }
  private:
   struct Slot { GLuint q = 0; uint32_t group = 0; uint64_t frame = 0; bool pending = false; };
   struct State { int hiddenFrames = 0; };

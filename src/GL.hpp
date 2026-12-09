@@ -66,7 +66,9 @@ struct Buffer {
 struct StateGuard {
   StateGuard(); ~StateGuard();
  private:
-  GLint prog = 0, vao = 0, arrayBuf = 0, elemBuf = 0, fbo = 0, tex2d = 0, activeTex = 0, vp[4] = {};
+  static constexpr int kUnits = 6;     // texture units the mod touches (0 = HZB build, 4 = SVT atlas, 5 = HZB pyramid)
+  GLint prog = 0, vao = 0, arrayBuf = 0, elemBuf = 0, fbo = 0, tex2d = 0, activeTex = 0, vp[4] = {}, unitTex[kUnits] = {}, cullMode = GL_BACK, frontFace = GL_CCW;
+  bool saved = false;                  // false when the GL table was not loaded yet: the destructor then restores nothing
   GLboolean depthTest = 0, cull = 0, blend = 0, depthMask = 1, colorMask[4] = {1, 1, 1, 1}, scissor = 0, poly = 0;
   GLint depthFunc = GL_LESS;
 };

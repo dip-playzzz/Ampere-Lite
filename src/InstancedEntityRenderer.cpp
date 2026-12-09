@@ -39,11 +39,14 @@ uint32_t InstancedEntityRenderer::registerMesh(const float* v, size_t vc, const 
   const std::vector<uint32_t>& use = m.complex ? m.meshlets.indices : plain;
   if (gl::ok() && mReady) {
     auto& g = gl::api();
+    GLint prevVao = 0; g.glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &prevVao);
+    g.glGenVertexArrays(1, &m.vao); g.glBindVertexArray(m.vao);        // before the index buffer is created (it binds to the current VAO)
     m.vbo.create(GL_ARRAY_BUFFER, vc * 32, v, GL_STATIC_DRAW); m.ibo.create(GL_ELEMENT_ARRAY_BUFFER, use.size() * 4, use.data(), GL_STATIC_DRAW);
-    g.glGenVertexArrays(1, &m.vao); g.glBindVertexArray(m.vao); g.glBindBuffer(GL_ARRAY_BUFFER, m.vbo.id); g.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.ibo.id);
+    g.glBindBuffer(GL_ARRAY_BUFFER, m.vbo.id); g.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.ibo.id);
     g.glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 32, reinterpret_cast<void*>(0)); g.glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 32, reinterpret_cast<void*>(12));
     g.glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 32, reinterpret_cast<void*>(24));
-    for (int i : {0, 1, 2}) g.glEnableVertexAttribArray(GLuint(i)); g.glBindVertexArray(0);
+    for (int i : {0, 1, 2}) g.glEnableVertexAttribArray(GLuint(i));
+    g.glBindVertexArray(GLuint(prevVao));
   }
   uint32_t id = mNext++; mMeshes.emplace(id, std::move(m)); return id;
 }

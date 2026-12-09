@@ -1,4 +1,4 @@
-# Ampere Lite 1.1.2 — LeviLauncher native mod (arm64-v8a)
+# Ampere Lite 1.2.2 — LeviLauncher native mod (arm64-v8a)
 
 Ampere Lite (a fork of Fluidium) is a `preload-native` mod for LeviLauncher/Preloader: aggressive culling plus
 Distant-Horizons-style LOD for mobile TBDR GPUs. One Mod Menu module per optimisation family; everything is also in `config/config.json`.
@@ -8,6 +8,21 @@ Distant-Horizons-style LOD for mobile TBDR GPUs. One Mod Menu module per optimis
 ## Credits
 - **dip-playzzz**: AmpereLite 1.1.0 (rename, Minecraft 1.26.66 update, Dimensity 6300 / Mali profile, repo and CI)
 - **Craftandoof**: original creator of Fluidium
+
+## 1.2.2: Minecraft 26.70
+- **Targets 1.26.70.** The `DynamicResolutionController::update` signature was scanned against `libminecraftpe` 26.70 (arm64-v8a): it matches
+  **exactly once** (file offset `0x11816800`), so no pattern change was needed. The struct layout the hook uses (`obj+0x10` flag, scale at
+  `obj+0x90` when set, otherwise `obj+0x00`) was re-verified by disassembling the function that follows it. No C++ logic changed.
+- New `tools/sigscan.py <libminecraftpe.so> "<hex pattern with ??>"`: prints every match offset, for re-checking signatures on the next game update.
+- **Bug-fix review** (host tests: 555 checks / 1 failure before, 608 / 0 after):
+  - **GL state:** LOD and entity index buffers were created/uploaded while the *game's* VAO was bound, replacing the game's index buffer. They now use the mod's own VAO. One-time GL init also ran outside the state guard; it is guarded now. `StateGuard` also restores texture units 0-5, cull mode and front face.
+  - **LOD colours:** the 5-6-5 colour key overlapped (green bit 10 = blue bit 0) and green was read back with 5 bits, so LOD0 colours were wrong.
+  - **HZB:** the occlusion test used the *current* camera against a pyramid built up to N frames earlier (false occlusion while turning); it now uses the build-time view-projection plus the camera delta. Odd-sized depth buffers lost their last row/column in coarser mips.
+  - **Hooks:** disable then enable chained a second trampoline onto our own detour (infinite recursion) and left the DRC hook off; hooks are now installed once. Disable could free the renderer while the render thread was inside it; hooks now pin it and `uninstall()` waits. An ambiguous DRC signature match is no longer hooked. `sniffGlMatrices` / `applyDynamicResolution` menu toggles now take effect without a restart.
+  - **Camera sniffer:** the last rigid matrix uploaded (often a model matrix) was taken as the view; now the matrix uploaded most often per frame wins and identity is ignored. Scene size comes from the tracked FBO viewport, not whatever viewport is set at invalidate time.
+  - **Smaller:** occlusion-query group hash overflowed signed ints and readiness probed group 0; prefetch velocity used a wrong dt; offline CPU cores were chosen as "little" cores; empty LOD columns were rebuilt every frame; the missing-column map grew unbounded; a GCC -O2 miscompare in the thermal cap lookup.
+  - Known, not changed: `shutdown()` runs GL deletes from the thread that disables the mod, which has no GL context (VRAM pool is only reclaimed at process exit).
+- Camera and chunk-load signatures are still pending (see Roadmap); the GL matrix sniffer and Distant Generation remain the feeds.
 
 ## What's new in 1.1.0
 - Renamed Fluidium → Ampere Lite (`libamperelite.so`, menu ids `amperelite.*`). Old Fluidium configs are **not** picked up.
@@ -38,7 +53,7 @@ Distant-Horizons-style LOD for mobile TBDR GPUs. One Mod Menu module per optimis
 
 ## Honest status
 - **Not built or tested on a device by this revision.** The release binary must be built by CI (or locally with the NDK). Nothing here was run on a phone.
-- 26.66: only the resolution signature is verified (unique match). Its struct layout (`obj+0x10`, `obj+0x90`) is not re-checked on 26.66.
+- 26.70: the resolution signature is verified (unique match) and its struct layout (`obj+0x10`, `obj+0x90`) was re-checked by disassembly. Nothing was run on a device.
 - `cameraSignatures`, `chunkLoadedSignatures` and their offsets are still pending: they need a disassembler on the stripped `libminecraftpe.so`.
   Until then, the signature-free GL matrix sniffer provides the camera and Distant Generation feeds the LOD.
 - The Dimensity 6300 caps are conservative estimates for a 2-core Mali-G57, not measured numbers. Tune them from your own frame-time logs.
@@ -57,6 +72,6 @@ cmake --build build && tools/package.sh build/libamperelite.so
 Host test (no dependencies): `g++ -std=c++20 -I src tests/device_profile_test.cpp -o /tmp/dp && /tmp/dp`
 
 ## Roadmap
-1. Find the 26.66 camera and chunk-load functions; fill `GameBridgeDefaults.hpp`.
+1. Find the 26.70 camera and chunk-load functions; fill `GameBridgeDefaults.hpp`.
 2. Measure on a Dimensity 6300 and tune the Mali caps.
 3. Port self-contained modules to Rust behind a C ABI (cache, LOD mesh builder, job system), keeping a thin C++ shim for the Preloader hooks.

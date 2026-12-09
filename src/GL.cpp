@@ -82,9 +82,15 @@ StateGuard::StateGuard() {
   depthTest = g.glIsEnabled(GL_DEPTH_TEST); cull = g.glIsEnabled(GL_CULL_FACE); blend = g.glIsEnabled(GL_BLEND);
   scissor = g.glIsEnabled(GL_SCISSOR_TEST); poly = g.glIsEnabled(GL_POLYGON_OFFSET_FILL);
   g.glGetBooleanv(GL_DEPTH_WRITEMASK, &depthMask); g.glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);
+  g.glGetIntegerv(GL_CULL_FACE_MODE, &cullMode); g.glGetIntegerv(GL_FRONT_FACE, &frontFace);
+  for (int u = 0; u < kUnits; ++u) { g.glActiveTexture(GLenum(GL_TEXTURE0 + u)); g.glGetIntegerv(GL_TEXTURE_BINDING_2D, &unitTex[u]); }
+  g.glActiveTexture(GLenum(activeTex));
+  saved = true;
 }
 StateGuard::~StateGuard() {
-  auto& g = api(); if (!ok()) return;
+  auto& g = api(); if (!ok() || !saved) return;
+  for (int u = 0; u < kUnits; ++u) { g.glActiveTexture(GLenum(GL_TEXTURE0 + u)); g.glBindTexture(GL_TEXTURE_2D, GLuint(unitTex[u])); }
+  g.glCullFace(GLenum(cullMode)); g.glFrontFace(GLenum(frontFace));
   g.glUseProgram(GLuint(prog)); g.glBindVertexArray(GLuint(vao)); g.glBindBuffer(GL_ARRAY_BUFFER, GLuint(arrayBuf));
   g.glBindFramebuffer(GL_FRAMEBUFFER, GLuint(fbo)); g.glActiveTexture(GLenum(activeTex)); g.glBindTexture(GL_TEXTURE_2D, GLuint(tex2d));
   g.glViewport(vp[0], vp[1], vp[2], vp[3]); g.glDepthFunc(GLenum(depthFunc)); g.glDepthMask(depthMask);

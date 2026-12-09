@@ -94,6 +94,9 @@ bool AmpereLiteLODRenderer::init(const AmpereLiteConfig& cfg) {
   if (!mColor.compile(kVS, kFS) || !mDepth.compile(kVS, kFSDepth)) return false;
   size_t pool = size_t(std::max(32, mQuality.vramPoolMB.load() > 0 ? mQuality.vramPoolMB.load() : cfg.lod.vramPoolMB)) << 20;
   size_t vbytes = pool / 100 * 84, ibytes = pool - vbytes;       // 64 B of vertices + 12 B of indices per quad
+  // Bind OUR vertex array before creating the index buffer: GL_ELEMENT_ARRAY_BUFFER is per-VAO state, so creating it while the
+  // game's VAO is bound would silently replace the game's index buffer.
+  g.glGenVertexArrays(1, &mVao); g.glBindVertexArray(mVao);
   while (true) {
     while (g.glGetError() != GL_NO_ERROR) {}
     mVbo.create(GL_ARRAY_BUFFER, vbytes, nullptr, GL_DYNAMIC_DRAW); mIbo.create(GL_ELEMENT_ARRAY_BUFFER, ibytes, nullptr, GL_DYNAMIC_DRAW);
@@ -101,7 +104,6 @@ bool AmpereLiteLODRenderer::init(const AmpereLiteConfig& cfg) {
     vbytes /= 2; ibytes /= 2; FL_LOGW("LOD pool: out of memory, retrying with {} MB", (vbytes + ibytes) >> 20);
   }
   mVFree.reset(uint32_t(vbytes / sizeof(LODVertex))); mIFree.reset(uint32_t(ibytes / 2)); mBudgetBytes = vbytes + ibytes;
-  g.glGenVertexArrays(1, &mVao); g.glBindVertexArray(mVao);
   g.glBindBuffer(GL_ARRAY_BUFFER, mVbo.id); g.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, mIbo.id);
   g.glVertexAttribPointer(0, 4, GL_HALF_FLOAT, GL_FALSE, sizeof(LODVertex), reinterpret_cast<void*>(0));
   g.glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(LODVertex), reinterpret_cast<void*>(8));
@@ -199,6 +201,7 @@ void AmpereLiteLODRenderer::scanGrid(const FrameView& v, const AmpereLiteConfig&
   const float scale = mQuality.lodDistanceScale.load();
   const int R = std::max(2, int(std::ceil(float(cfg.lod.distanceChunks) * scale)));
   int budget = 768;
+  if (mMissing.size() > 50000) mMissing.clear();                    // grows while travelling; entries are cheap to recompute
   for (int dz = -R; dz <= R && budget > 0; ++dz) for (int dx = -R; dx <= R && budget > 0; ++dx) {
     if (dx * dx + dz * dz > R * R) continue;
     uint64_t k = chunkKey(ccx + dx, ccz + dz);
@@ -215,12 +218,14 @@ void AmpereLiteLODRenderer::scanGrid(const FrameView& v, const AmpereLiteConfig&
 
 void AmpereLiteLODRenderer::uploadReady(uint64_t frame, size_t budget) {
   auto& g = gl::api(); size_t uploaded = 0;
+  g.glBindVertexArray(mVao);                                        // index uploads must target OUR vertex array, never the game's
   while (uploaded < budget) {
     Ready r;
     { std::lock_guard<std::mutex> l(mReadyMutex); if (mReadyQueue.empty()) break; r = std::move(mReadyQueue.front()); mReadyQueue.pop_front(); }
     auto it = mEntries.find(r.key); if (it == mEntries.end()) continue;
     Entry& e = it->second; if (e.buildingLevel == r.level || r.level < 0) e.buildingLevel = -1;
-    if (r.level < 0 || r.version != e.version || r.mesh.empty()) continue;
+    if (r.level < 0 || r.version != e.version) continue;
+    if (r.mesh.empty()) { e.emptyVersion = r.version; continue; }   // nothing to draw: remember it so update() does not rebuild every frame
     const LODMesh& m = r.mesh; Slot s;
     if (!allocSlot(s, uint32_t(m.vertices.size()), uint32_t(m.indices.size()), frame, frame)) continue;   // pool exhausted: retry later
     g.glBindBuffer(GL_ARRAY_BUFFER, mVbo.id); g.glBufferSubData(GL_ARRAY_BUFFER, GLintptr(size_t(s.vOff) * sizeof(LODVertex)), GLsizeiptr(m.vertices.size() * sizeof(LODVertex)), m.vertices.data());
@@ -275,7 +280,7 @@ void AmpereLiteLODRenderer::update(const FrameView& v, const HZBOcclusionCuller*
     if (e.dist > outer) continue;
 
     int want = levelForDistance(std::max(0.f, e.dist - vanilla), cfg.lod, scale, e.curLevel);
-    bool newBuild = (e.curLevel != want) || e.wantedVersion != e.version;
+    bool newBuild = ((e.curLevel != want) || e.wantedVersion != e.version) && e.emptyVersion != e.wantedVersion;
     if (newBuild && e.buildingLevel < 0 && mBuilding.load() < 32) scheduleBuild(e, want);
     if (!e.cur.valid) continue;
     e.lastUsed = v.frame;
@@ -315,7 +320,7 @@ void AmpereLiteLODRenderer::update(const FrameView& v, const HZBOcclusionCuller*
 
   CullFrameParams p; p.viewProj = v.viewProjRelative(); p.width = v.width; p.height = v.height; p.reverseZ = v.reverseZ;
   p.frustum = cfg.culling.frustum; p.maxDistance = outer * 16.f * 1.5f;
-  if (hzb && hzb->ready() && cfg.culling.hzb) { p.useHZB = true; p.hzbTex = hzb->pyramidTexture(); p.hzbLevels = hzb->levels(); p.hzbW = hzb->width(); p.hzbH = hzb->height(); }
+  if (hzb && hzb->ready() && cfg.culling.hzb) { p.useHZB = true; p.hzbViewProj = hzb->builtViewProjRel(); p.hzbShift[0] = v.camPos.x - hzb->builtCam().x; p.hzbShift[1] = v.camPos.y - hzb->builtCam().y; p.hzbShift[2] = v.camPos.z - hzb->builtCam().z; p.hzbTex = hzb->pyramidTexture(); p.hzbLevels = hzb->levels(); p.hzbW = hzb->width(); p.hzbH = hzb->height(); }
   mUsedGpuCull = cfg.culling.gpuDriven && mCull.ready();
   if (mUsedGpuCull) mCull.submit(sc, sid, p);
   else if (!sc.empty()) {                                           // CPU fallback: frustum only

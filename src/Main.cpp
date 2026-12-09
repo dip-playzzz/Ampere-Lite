@@ -86,7 +86,7 @@ class AmpereLiteMod {
     { std::lock_guard<std::mutex> l(mMutex);
       if (!mConfigFile) return;
       edit(mConfigFile->value()); normalize(mConfigFile->value()); mConfigFile->save(); copy = mConfigFile->value(); }
-    if (mRenderer) mRenderer->applyConfig(copy);       // takes effect on the next frame, no restart needed
+    if (mRenderer) { mRenderer->applyConfig(copy); fl::GameBridge::instance().applyRuntimeConfig(copy.gameBridge); }   // takes effect on the next frame, no restart needed
   }
 
   bool registerMenu(const fl::AmpereLiteConfig& cfg) {

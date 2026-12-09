@@ -66,9 +66,11 @@ layout(r32f, binding = 1) writeonly uniform image2D uDst;
 uniform ivec2 uSrcSize; uniform ivec2 uDstSize; uniform int uReverseZ;
 void main() { ivec2 p = ivec2(gl_GlobalInvocationID.xy); if (p.x >= uDstSize.x || p.y >= uDstSize.y) return;
   ivec2 b = p * 2; ivec2 mx = uSrcSize - 1;
-  float a0 = imageLoad(uSrc, min(b, mx)).r, a1 = imageLoad(uSrc, min(b + ivec2(1, 0), mx)).r;
-  float a2 = imageLoad(uSrc, min(b + ivec2(0, 1), mx)).r, a3 = imageLoad(uSrc, min(b + ivec2(1, 1), mx)).r;
-  float v = uReverseZ != 0 ? min(min(a0, a1), min(a2, a3)) : max(max(a0, a1), max(a2, a3));  // farthest depth
+  // GL mip sizes are floor(size / 2): with an odd source size the last destination texel must also cover the extra source row/column,
+  // otherwise that strip is missing from every coarser level and could be culled wrongly.
+  ivec2 n = ivec2(2) + ivec2((p.x == uDstSize.x - 1 && (uSrcSize.x & 1) == 1) ? 1 : 0, (p.y == uDstSize.y - 1 && (uSrcSize.y & 1) == 1) ? 1 : 0);
+  float v = imageLoad(uSrc, min(b, mx)).r;
+  for (int y = 0; y < n.y; ++y) for (int x = 0; x < n.x; ++x) { float s = imageLoad(uSrc, min(b + ivec2(x, y), mx)).r; v = uReverseZ != 0 ? min(v, s) : max(v, s); }  // farthest depth
   imageStore(uDst, p, vec4(v)); })";
 
 const char* HZBOcclusionCuller::glslOcclusionFunction() {
@@ -152,8 +154,8 @@ void HZBOcclusionCuller::buildGPU(bool rz) {
   g.glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
   g.glUseProgram(mDown.id); g.glUniform1i(mDown.u("uReverseZ"), rz ? 1 : 0);
   for (int l = 1; l < mLevels; ++l) {
-    int sw = std::max(1, (mW + (1 << (l - 1)) - 1) >> (l - 1)), sh = std::max(1, (mH + (1 << (l - 1)) - 1) >> (l - 1));
-    int dw = std::max(1, (mW + (1 << l) - 1) >> l), dh = std::max(1, (mH + (1 << l) - 1) >> l);
+    int sw = std::max(1, mW >> (l - 1)), sh = std::max(1, mH >> (l - 1));      // GL mip sizes: floor(size / 2^l), at least 1
+    int dw = std::max(1, mW >> l), dh = std::max(1, mH >> l);
     g.glBindImageTexture(0, mPyr, l - 1, GL_FALSE, 0, GL_READ_ONLY, GL_R32F);
     g.glBindImageTexture(1, mPyr, l, GL_FALSE, 0, GL_WRITE_ONLY, GL_R32F);
     g.glUniform2i(mDown.u("uSrcSize"), sw, sh); g.glUniform2i(mDown.u("uDstSize"), dw, dh);

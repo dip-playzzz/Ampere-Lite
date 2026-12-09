@@ -87,6 +87,7 @@ bool AmpereLiteRenderer::isRealLoaded(int cx, int cz) const {
 bool AmpereLiteRenderer::initGl() {
   mGlTried = true;
   if (!gl::load()) { FL_LOGE("GLES entry points unavailable; AmpereLite rendering features disabled"); return false; }
+  gl::StateGuard guard;   // resource creation binds buffers, VAOs and textures: give the game its GL state back afterwards
   auto& a = gl::api();
   mDevice = DeviceProfile::classify(a.isMali, a.maliModel);
   if (mCfg.general.deviceProfile && mDevice != DeviceClass::Generic) {
@@ -132,7 +133,9 @@ void AmpereLiteRenderer::onSceneEnd(GLuint fbo, int w, int h) {
                -(view.at(0, 2) * t.x + view.at(1, 2) * t.y + view.at(2, 2) * t.z)};
   Vec3 fwd{-view.at(2, 0), -view.at(2, 1), -view.at(2, 2)};
   bool sleeping = mSleep.update(fv.camPos, fwd, false);
-  const double dtSec = std::max(1e-3, (nowMs() - mLastSwapMs) / 1000.0 + 0.016);
+  const double sceneNow = nowMs();
+  const double dtSec = std::max(1e-3, mLastObserveMs > 0 ? (sceneNow - mLastObserveMs) / 1000.0 : 0.016);
+  mLastObserveMs = sceneNow;
   mPrefetch.observe(fv.camPos, dtSec);
   mLastCamPos = fv.camPos;
   fv.isRealChunkLoaded = [this](int cx, int cz) { return isRealLoaded(cx, cz); };
@@ -152,11 +155,12 @@ void AmpereLiteRenderer::onSceneEnd(GLuint fbo, int w, int h) {
   }
   if (!mGlTried && !initGl()) return;
   if (!mGlReady || !mLod.ready()) return;
+  if (w <= 0 || h <= 0) return;   // viewport unknown (first frame, before GL entry points were resolved)
   mActive = true;
   gl::StateGuard guard;
   const double workStart = nowMs();
-  if (mCfg.culling.occlusionQueries && mCull.queries().likelyVisible(0) /*ring ready*/) {
-    fv.likelyVisible = [this](int cx, int cz) { return mCull.queries().likelyVisible(uint32_t(((cx >> 2) * 73856093) ^ ((cz >> 2) * 19349663))); };
+  if (mCfg.culling.occlusionQueries && mCull.queries().ready()) {
+    fv.likelyVisible = [this](int cx, int cz) { return mCull.queries().likelyVisible(queryGroup(cx, cz)); };
   }
   if (!mCfg.lod.enabled || !mLod.ready()) return;
 
@@ -164,7 +168,7 @@ void AmpereLiteRenderer::onSceneEnd(GLuint fbo, int w, int h) {
   uint64_t interval = uint64_t(std::max(1, mCfg.culling.hzbIntervalFrames));
   bool hzbOn = mCfg.culling.hzb && mHzb.ready();
   if (hzbOn && !sleeping && mHzb.due(mFrame, int(interval))) {
-    if (mHzb.captureDepth(fbo, w, h)) { mHzb.buildGPU(fv.reverseZ); mHzb.markBuilt(mFrame); mHzb.setBuiltViewProj(proj * view); }
+    if (mHzb.captureDepth(fbo, w, h)) { mHzb.buildGPU(fv.reverseZ); mHzb.markBuilt(mFrame); mHzb.setBuiltViewProj(proj * view); mHzb.setBuilt(fv.viewProjRelative(), fv.camPos); }
     else hzbOn = false;
   }
   mCull.queries().beginFrame(mFrame);
@@ -194,7 +198,7 @@ void AmpereLiteRenderer::onSceneEnd(GLuint fbo, int w, int h) {
     const auto& keys = mLod.visibleChunks(); const auto& ys = mLod.visibleYRanges();
     for (size_t i = 0; i < keys.size(); ++i) {
       int cx = keyX(keys[i]), cz = keyZ(keys[i]);
-      uint32_t g = uint32_t(((cx >> 2) * 73856093) ^ ((cz >> 2) * 19349663));
+      uint32_t g = queryGroup(cx, cz);
       auto& r = regions.try_emplace(g, std::array<float, 6>{1e30f, 1e30f, 1e30f, -1e30f, -1e30f, -1e30f}).first->second;
       r[0] = std::min(r[0], float(cx * 16) - fv.camPos.x); r[2] = std::min(r[2], float(cz * 16) - fv.camPos.z);
       r[3] = std::max(r[3], float(cx * 16 + 16) - fv.camPos.x); r[5] = std::max(r[5], float(cz * 16 + 16) - fv.camPos.z);

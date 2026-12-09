@@ -11,6 +11,7 @@ class GameBridge {
   static GameBridge& instance();
   bool install(AmpereLiteRenderer* renderer, const AmpereLiteConfig& cfg);   // idempotent
   void uninstall();
+  void applyRuntimeConfig(const GameBridgeConfig& c);   // sniffGlMatrices / applyDynamicResolution take effect immediately
   bool glHooksInstalled() const { return mGlHooks; }
   bool cameraHooked() const { return mCamera; }
   bool chunkHooked() const { return mChunk; }

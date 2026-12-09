@@ -25,7 +25,7 @@ layout(std430, binding = 0) readonly buffer Cands { Cand c[]; };
 layout(std430, binding = 1) writeonly buffer Cmds { Cmd cmd[]; };
 layout(std430, binding = 2) buffer Vis { uint vis[]; };        // by stable id: 0 hidden, 1 visible, >=2 unknown
 layout(std430, binding = 3) readonly buffer Ids { uint ids[]; };
-uniform mat4 uViewProj; uniform vec4 uPlanes[6]; uniform uint uCount; uniform int uFrustum; uniform int uUseHzb; uniform float uMaxDist2;
+uniform mat4 uViewProj; uniform mat4 uHzbVP; uniform vec3 uHzbShift; uniform vec4 uPlanes[6]; uniform uint uCount; uniform int uFrustum; uniform int uUseHzb; uniform float uMaxDist2;
 )";
   s += HZBOcclusionCuller::glslOcclusionFunction();
   s += R"(
@@ -43,7 +43,7 @@ void main() {
     visible = true;
     if (uMaxDist2 > 0.0) { vec3 d = max(max(k.mn.xyz, -k.mx.xyz), vec3(0.0)); visible = dot(d, d) <= uMaxDist2; }
     if (visible && uFrustum != 0) visible = inFrustum(k.mn.xyz, k.mx.xyz);
-    if (visible && uUseHzb != 0) visible = !fl_hzbOccluded(k.mn.xyz, k.mx.xyz, uViewProj);
+    if (visible && uUseHzb != 0) visible = !fl_hzbOccluded(k.mn.xyz + uHzbShift, k.mx.xyz + uHzbShift, uHzbVP);
     vis[id] = visible ? 1u : 0u;
   }
   cmd[i] = Cmd(k.draw.x, visible ? 1u : 0u, k.draw.y, int(k.draw.z), 0u);
@@ -85,6 +85,7 @@ void GPUCullingPipeline::submit(const std::vector<CullCandidate>& list, const st
   g.glUniform1f(mProg.u("uMaxDist2"), p.maxDistance > 0 ? p.maxDistance * p.maxDistance : 0.f);
   if (hzb) {
     g.glActiveTexture(GL_TEXTURE5); g.glBindTexture(GL_TEXTURE_2D, p.hzbTex); g.glUniform1i(mProg.u("uHzb"), 5);
+    g.glUniformMatrix4fv(mProg.u("uHzbVP"), 1, GL_FALSE, p.hzbViewProj.data()); g.glUniform3f(mProg.u("uHzbShift"), p.hzbShift[0], p.hzbShift[1], p.hzbShift[2]);
     g.glUniform1i(mProg.u("uHzbLevels"), p.hzbLevels); g.glUniform2i(mProg.u("uHzbSize"), p.hzbW, p.hzbH); g.glUniform1i(mProg.u("uReverseZ"), p.reverseZ ? 1 : 0);
   }
   g.glDispatchCompute(GLuint((list.size() + 63) / 64), 1, 1);

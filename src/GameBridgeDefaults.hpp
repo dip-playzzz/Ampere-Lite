@@ -10,8 +10,11 @@ namespace fl::defaults {
 // Source: RenderScale-Bedrock 0.6.1 (src/main.cpp, kSigDrcUpdate) - generated there with mksig.py from libminecraftpe.so 1.26.52
 // (function at +0x10fcdfec, 192 bytes, unique in .text, already wildcarded for relocated ADRP/BL operands).
 // Layout used by RenderScale (1.26.52): obj+0x10 (u8) == 1 -> scale lives at obj+0x90, otherwise at obj+0x00 (double, 1.0 = 100%).
-// 1.26.66.01_RC0 (arm64-v8a): this exact pattern matches EXACTLY ONCE in the whole libminecraftpe.so (file offset 0x11931088, 192 bytes),
-// checked by a byte scan. So the signature resolves on 26.66. The obj+0x10 / obj+0x90 layout above is NOT re-verified on 26.66.
+// 1.26.66.01_RC0 (arm64-v8a): this exact pattern matches EXACTLY ONCE in the whole libminecraftpe.so (file offset 0x11931088, 192 bytes).
+// 1.26.70 (arm64-v8a, libminecraftpe 26.70, 343,574,896 bytes): the pattern still matches EXACTLY ONCE (file offset 0x11816800, 192 bytes),
+// checked with tools/sigscan.py. The layout WAS re-verified by disassembly on 26.70: the function that follows the matched one in .text
+// reads u8 obj+0x10; when it is 1 it computes the smoothed scale into double obj+0x90 (with obj+0x80/0x88 history and a flag at obj+0x98),
+// otherwise it clamps the scale to [.., 1.0] and stores it at double obj+0x00. That is exactly what hkDrc reads. Not run on a device.
 // Only verified by its authors on 1.26.52. Other builds need a new pattern (add it to gameBridge.dynamicResolutionSignatures;
 // the resolver tries the list in order, like mtbinloader2's RPMC_PATTERNS).
 inline std::vector<std::string> dynamicResolutionSignatures() {

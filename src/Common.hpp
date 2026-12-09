@@ -136,6 +136,8 @@ inline double nowMs() {
 inline uint64_t chunkKey(int32_t cx, int32_t cz) { return (uint64_t(uint32_t(cx)) << 32) | uint32_t(cz); }
 inline int32_t keyX(uint64_t k) { return int32_t(k >> 32); }
 inline int32_t keyZ(uint64_t k) { return int32_t(k & 0xFFFFFFFFu); }
+// Coarse 4x4-chunk region id used by the occlusion-query ring. Unsigned arithmetic: the signed product overflowed (undefined behaviour) far from the origin.
+inline uint32_t queryGroup(int cx, int cz) { return (uint32_t(cx >> 2) * 73856093u) ^ (uint32_t(cz >> 2) * 19349663u); }
 inline int floorDiv(int a, int b) { int q = a / b; return (a % b != 0 && ((a < 0) != (b < 0))) ? q - 1 : q; }
 
 constexpr int kChunkSize = 16;

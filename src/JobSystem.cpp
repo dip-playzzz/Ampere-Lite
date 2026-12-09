@@ -21,6 +21,7 @@ std::vector<int> JobSystem::detectLittleCores() {
       std::ifstream g("/sys/devices/system/cpu/cpu" + std::to_string(i) + "/cpufreq/cpuinfo_max_freq");
       g >> cap;
     }
+    if (cap <= 0) continue;            // offline core or unreadable sysfs: not a candidate
     caps.push_back({cap, i});
   }
   std::vector<int> out;

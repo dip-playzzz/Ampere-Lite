@@ -72,7 +72,7 @@ class AmpereLiteLODRenderer {
     uint64_t key = 0; int cx = 0, cz = 0; uint32_t id = 0;
     Slot cur, prev; int curLevel = -1, prevLevel = -1, wantLevel = 0, buildingLevel = -1; bool curProv = false;
     float y0 = 0, y1 = 0, prevY0 = 0, prevY1 = 0; uint64_t lastUsed = 0; uint32_t version = 0, wantedVersion = 1;
-    int transitionFrames = 0; float realFade = 0; bool realLoaded = false; float dist = 0;
+    int transitionFrames = 0; float realFade = 0; bool realLoaded = false; float dist = 0; uint32_t emptyVersion = 0;   // emptyVersion: data version known to mesh to nothing
   };
   struct Ready { uint64_t key; int level; uint32_t version; LODMesh mesh; };
   struct Draw { uint32_t entry; bool prev; float origin[3]; float fade; int invert; float edge; SparseVirtualTextureManager::Binding tile; };

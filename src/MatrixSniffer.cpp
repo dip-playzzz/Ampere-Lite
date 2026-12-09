@@ -5,6 +5,7 @@
 namespace fl {
 namespace {
 inline bool nz(float v, float eps = 1e-4f) { return std::fabs(v) <= eps; }
+inline bool isIdentity(const Mat4& m) { static const Mat4 id; for (int i = 0; i < 16; ++i) if (std::fabs(m.m[size_t(i)] - id.m[size_t(i)]) > 1e-6f) return false; return true; }
 inline bool fin(const float* m) { for (int i = 0; i < 16; ++i) if (!std::isfinite(m[i])) return false; return true; }
 }
 
@@ -71,8 +72,24 @@ void MatrixSniffer::feedMatrix(const float* in, bool transposeFlag) {
   if (looksPerspective(m) || looksRigidView(m)) std::memcpy(cm, m, 64); else toColumnMajor(m, true, cm);
   std::lock_guard<std::mutex> l(mMutex);
   Mat4 mat; std::memcpy(mat.m.data(), cm, 64);
-  if (k.projection) { mProj = mat; mHaveP = true; ++mProjSeen; } else { mView = mat; mHaveV = true; ++mViewSeen; }
+  if (k.projection) { mProj = mat; mHaveP = true; ++mProjSeen; vote(mVoteP, mNumP, mat); }
+  else { mView = mat; mHaveV = true; ++mViewSeen; if (!isIdentity(mat)) vote(mVoteV, mNumV, mat); }   // identity = UI / unset transform, never the camera
   ++mGen;
+}
+
+void MatrixSniffer::vote(Vote* v, int& n, const Mat4& m) {
+  for (int i = 0; i < n; ++i) if (std::memcmp(v[i].m.m.data(), m.m.data(), 64) == 0) { ++v[i].count; return; }
+  if (n < kVotes) { v[n].m = m; v[n].count = 1; ++n; }
+}
+
+void MatrixSniffer::commitFrame() {
+  std::lock_guard<std::mutex> l(mMutex);
+  auto best = [](const Vote* v, int n) { int b = -1; for (int i = 0; i < n; ++i) if (b < 0 || v[i].count > v[b].count) b = i; return b; };
+  bool changed = false;
+  if (int b = best(mVoteP, mNumP); b >= 0) { mProj = mVoteP[b].m; mHaveP = true; changed = true; }
+  if (int b = best(mVoteV, mNumV); b >= 0) { mView = mVoteV[b].m; mHaveV = true; changed = true; }
+  mNumP = mNumV = 0;
+  if (changed) ++mGen;
 }
 
 void MatrixSniffer::feed(const void* data, size_t bytes) {

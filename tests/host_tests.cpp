@@ -80,6 +80,19 @@ static void testMesh() {
   LODColumn empty; CHECK(LODMeshBuilder::build(empty, 0).empty());
 }
 
+static void testMeshColours() {
+  std::printf("mesh colour keys\n");
+  LODColumn flat = terrain(0, 0, true);                       // RGB565 (90,150,60) -> unpacks to about (90,149,57)
+  for (int lv = 0; lv < 4; ++lv) {
+    auto m = LODMeshBuilder::build(flat, lv); int top = 0;
+    for (auto& v : m.vertices) if (v.pad[1] == 255) {          // shade 1.0 = top faces: colour is the quantised ground colour
+      ++top; int tol = lv == 3 ? 70 : (lv == 2 ? 40 : 12);     // coarser levels quantise harder
+      CHECK(std::abs(int(v.rgba[0]) - 90) <= tol); CHECK(std::abs(int(v.rgba[1]) - 149) <= tol); CHECK(std::abs(int(v.rgba[2]) - 57) <= tol);
+    }
+    CHECK(top > 0);
+  }
+}
+
 static void testCache() {
   std::printf("world LOD cache\n");
   namespace fs = std::filesystem; fs::path dir = fs::temp_directory_path() / "fl_test_world"; fs::remove_all(dir);
@@ -312,10 +325,17 @@ static void testSigAndSniffer() {
   MatrixSniffer sn; Mat4 V, P; uint64_t g = 0; CHECK(!sn.latest(V, P, g));
   sn.feed(blk, sizeof(blk)); CHECK(sn.latest(V, P, g) && g > 0 && std::fabs(P.m[5] - p[5]) < 1e-6f && std::fabs(V.m[12] - 10.f) < 1e-6f && sn.positionPlausible());
   MatrixSniffer s2; float v0[16]; viewYaw(v0, 0.3f, 0, 0, 0); s2.feedMatrix(v0, false); s2.feedMatrix(p, false); CHECK(s2.latest(V, P, g) && !s2.positionPlausible());   // camera-relative view flagged
+  { // camera vs model matrices: the matrix uploaded most often in a frame wins, not the last one
+    MatrixSniffer sv; float m1[16], m2[16], m3[16]; viewYaw(m1, 0.5f, 3, -60, 8); viewYaw(m2, 1.1f, 0, -61, 0); viewYaw(m3, 2.0f, 9, -62, 1);
+    for (int i = 0; i < 6; ++i) sv.feedMatrix(p, false);
+    for (int i = 0; i < 5; ++i) sv.feedMatrix(m1, false);
+    sv.feedMatrix(m2, false); sv.feedMatrix(m3, false); sv.feedMatrix(ident, false);              // unique model / UI transforms, last
+    Mat4 Vv, Pp; uint64_t gg = 0; sv.commitFrame(); CHECK(sv.latest(Vv, Pp, gg) && std::fabs(Vv.m[12] - m1[12]) < 1e-6f && std::fabs(Vv.m[14] - m1[14]) < 1e-6f);
+  }
   MatrixSniffer s3; toColumnMajor(p, true, rm); s3.feedMatrix(rm, true); CHECK(s3.projSeen() == 1);        // transpose flag path
 }
 
 int main() {
-  testMath(); testMesh(); testCache(); testGenAndDistant(); testHZB(); testCulling(); testPoolAllocator(); testASTC(); testSmall(); testEntities(); testMenu(); testSigAndSniffer();
+  testMath(); testMesh(); testMeshColours(); testCache(); testGenAndDistant(); testHZB(); testCulling(); testPoolAllocator(); testASTC(); testSmall(); testEntities(); testMenu(); testSigAndSniffer();
   std::printf("\n%d checks, %d failures\n", checks, fails); return fails ? 1 : 0;
 }
