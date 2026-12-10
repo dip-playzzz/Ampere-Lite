@@ -1,4 +1,4 @@
-# Ampere Lite 1.2.2 — LeviLauncher native mod (arm64-v8a)
+# Ampere Lite 1.2.3 — LeviLauncher native mod (arm64-v8a)
 
 Ampere Lite (a fork of Fluidium) is a `preload-native` mod for LeviLauncher/Preloader: aggressive culling plus
 Distant-Horizons-style LOD for mobile TBDR GPUs. One Mod Menu module per optimisation family; everything is also in `config/config.json`.
@@ -9,7 +9,7 @@ Distant-Horizons-style LOD for mobile TBDR GPUs. One Mod Menu module per optimis
 - **dip-playzzz**: AmpereLite 1.1.0 (rename, Minecraft 1.26.66 update, Dimensity 6300 / Mali profile, repo and CI)
 - **Craftandoof**: original creator of Fluidium
 
-## 1.2.2: Minecraft 26.70
+## 1.2.3: Minecraft 26.70
 - **Targets 1.26.70.** The `DynamicResolutionController::update` signature was scanned against `libminecraftpe` 26.70 (arm64-v8a): it matches
   **exactly once** (file offset `0x11816800`), so no pattern change was needed. The struct layout the hook uses (`obj+0x10` flag, scale at
   `obj+0x90` when set, otherwise `obj+0x00`) was re-verified by disassembling the function that follows it. No C++ logic changed.
@@ -21,7 +21,7 @@ Distant-Horizons-style LOD for mobile TBDR GPUs. One Mod Menu module per optimis
   - **Hooks:** disable then enable chained a second trampoline onto our own detour (infinite recursion) and left the DRC hook off; hooks are now installed once. Disable could free the renderer while the render thread was inside it; hooks now pin it and `uninstall()` waits. An ambiguous DRC signature match is no longer hooked. `sniffGlMatrices` / `applyDynamicResolution` menu toggles now take effect without a restart.
   - **Camera sniffer:** the last rigid matrix uploaded (often a model matrix) was taken as the view; now the matrix uploaded most often per frame wins and identity is ignored. Scene size comes from the tracked FBO viewport, not whatever viewport is set at invalidate time.
   - **Smaller:** occlusion-query group hash overflowed signed ints and readiness probed group 0; prefetch velocity used a wrong dt; offline CPU cores were chosen as "little" cores; empty LOD columns were rebuilt every frame; the missing-column map grew unbounded; a GCC -O2 miscompare in the thermal cap lookup.
-  - Known, not changed: `shutdown()` runs GL deletes from the thread that disables the mod, which has no GL context (VRAM pool is only reclaimed at process exit).
+  - **Disable frees VRAM:** GL objects used to be deleted from the thread that disables the mod, which has no GL context, so the LOD pool leaked until the game exited. `disable()` now asks the renderer to release on the render thread (at the next swap, hooks still live), waits up to 1.5 s, then removes the hooks. If the game is not rendering (backgrounded) it logs a warning and skips the deletes instead of calling GL without a context.
 - Camera and chunk-load signatures are still pending (see Roadmap); the GL matrix sniffer and Distant Generation remain the feeds.
 
 ## What's new in 1.1.0

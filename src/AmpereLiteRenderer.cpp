@@ -1,4 +1,7 @@
 #include "AmpereLiteRenderer.hpp"
+#include <thread>
+#include <chrono>
+#include <dlfcn.h>
 #include "WorldLocator.hpp"
 #include <fmt/ranges.h>
 
@@ -33,8 +36,28 @@ void AmpereLiteRenderer::shutdown() {
   mBaseReady = false;
   mThermal.stop(); mMemory.stop();
   mJobs.setPaused(false); mJobs.waitIdle();
-  if (mGlReady) { mInstanced.shutdown(); mLod.shutdown(); mSvt.shutdown(); mCull.shutdown(); mHzb.shutdown(); mGlReady = false; }
+  if (mGlReady) {
+    // Normally already released on the render thread (requestGlRelease). Only free here if THIS thread has a GL context (e.g. the
+    // destructor ran on the render thread); otherwise the calls would hit no context, so leak the pool instead and say so.
+    using CurCtx = void* (*)();
+    auto cur = reinterpret_cast<CurCtx>(dlsym(RTLD_DEFAULT, "eglGetCurrentContext"));
+    if (cur && cur() != nullptr) releaseGl();
+    else { FL_LOGW("GL resources were not released on the render thread (game not rendering?); they stay allocated until the process exits"); mGlReady = false; mGlLive = false; }
+  }
   mCache.close();
+}
+
+void AmpereLiteRenderer::releaseGl() {
+  if (!mGlReady) return;
+  gl::StateGuard guard;
+  mInstanced.shutdown(); mLod.shutdown(); mSvt.shutdown(); mCull.shutdown(); mHzb.shutdown();
+  mGlReady = false; mActive = false; mGlLive = false;
+  FL_LOGI("GL resources released on the render thread");
+}
+
+bool AmpereLiteRenderer::waitGlReleased(int timeoutMs) {
+  for (int waited = 0; mGlLive.load() && waited < timeoutMs; waited += 5) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  return !mGlLive.load();
 }
 
 void AmpereLiteRenderer::applyConfig(const AmpereLiteConfig& cfg) { { std::lock_guard<std::mutex> l(mCfgMutex); mPending = cfg; } mCfgDirty = true; }
@@ -98,12 +121,13 @@ bool AmpereLiteRenderer::initGl() {
   mHzb.init(); mCull.init(); mCull.queries().init(mCfg.culling.queryLatencyFrames);
   mSvt.init(mCfg.textures); mInstanced.init();
   bool ok = mLod.init(mCfg);
-  mGlReady = true; FL_LOGI("GL init: lod={} hzb={} gpuCull={} svt={}", ok, mHzb.ready(), mCull.ready(), mSvt.enabled());
+  mGlReady = true; mGlLive = true; FL_LOGI("GL init: lod={} hzb={} gpuCull={} svt={}", ok, mHzb.ready(), mCull.ready(), mSvt.enabled());
   return true;
 }
 
 void AmpereLiteRenderer::onSwapBuffers() {
   if (!mBaseReady) return;
+  if (mGlReleaseRequested.load(std::memory_order_relaxed)) { releaseGl(); return; }   // render thread: the GL context is current here
   double now = nowMs(); double dt = mLastSwapMs > 0 ? now - mLastSwapMs : 16.6; mLastSwapMs = now;
   ++mFrame; mEarlyZ.onSwap();
   if (mCfgDirty) applyPendingConfig();

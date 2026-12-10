@@ -1,4 +1,5 @@
 #pragma once
+#include <atomic>
 // Top-level orchestrator. Owns every subsystem and runs the frame:
 //   onSwapBuffers()  -> frame boundary: timing, adaptive quality, sleep bookkeeping, deferred config
 //   onSceneEnd()     -> the 3D pass just finished (depth valid): HZB capture -> LOD select/cull -> prepass -> colour
@@ -35,6 +36,10 @@ class AmpereLiteRenderer {
   ~AmpereLiteRenderer();
   bool init(JavaVM* vm, const std::filesystem::path& dataDir, const AmpereLiteConfig& cfg);
   void shutdown();
+  // GL objects may only be deleted on the render thread (the thread with the GL context). disable() calls requestGlRelease(), the render
+  // thread frees everything at its next swap, and waitGlReleased() returns once that happened (false = the game is not rendering).
+  void requestGlRelease() { mGlReleaseRequested = true; }
+  bool waitGlReleased(int timeoutMs);
   void applyConfig(const AmpereLiteConfig& cfg);               // any thread
   AmpereLiteConfig config() const { std::lock_guard<std::mutex> l(mCfgMutex); return mPending; }
 
@@ -78,6 +83,8 @@ class AmpereLiteRenderer {
   std::mutex mCamMutex; Mat4 mView, mProj; bool mHaveCamera = false;
   std::mutex mChunkMutex; std::unordered_set<uint64_t> mRealChunks;
   DeviceClass mDevice = DeviceClass::Generic;
+  std::atomic<bool> mGlReleaseRequested{false}, mGlLive{false};   // mGlLive: GL resources exist and still have to be freed
+  void releaseGl();                                                // render thread only
   bool mGlReady = false, mGlTried = false, mWorldOpen = false, mBaseReady = false;
   std::atomic<uint64_t> mChunkEvents{0};   // real chunk-loaded events seen (0 = the chunk hook is not delivering)
   std::atomic<bool> mActive{false};         // true once the LOD pipeline has data and is running

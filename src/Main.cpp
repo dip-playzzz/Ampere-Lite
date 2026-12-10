@@ -51,6 +51,8 @@ class AmpereLiteMod {
 
   bool disable() {
     unregisterMenu();
+    // Hooks stay live until the render thread has freed the GL resources (needs its GL context), then they are removed.
+    if (mRenderer) { mRenderer->requestGlRelease(); mRenderer->waitGlReleased(1500); }
     fl::GameBridge::instance().uninstall();
     if (mRenderer) { mRenderer->shutdown(); mRenderer.reset(); }
     return true;
