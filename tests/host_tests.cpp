@@ -335,7 +335,9 @@ static void testSigAndSniffer() {
   MatrixSniffer s3; toColumnMajor(p, true, rm); s3.feedMatrix(rm, true); CHECK(s3.projSeen() == 1);        // transpose flag path
 }
 
+#include "pregen_tests.inc"
+
 int main() {
-  testMath(); testMesh(); testMeshColours(); testCache(); testGenAndDistant(); testHZB(); testCulling(); testPoolAllocator(); testASTC(); testSmall(); testEntities(); testMenu(); testSigAndSniffer();
+  testMath(); testMesh(); testMeshColours(); testCache(); testGenAndDistant(); testHZB(); testCulling(); testPoolAllocator(); testASTC(); testSmall(); testEntities(); testMenu(); testSigAndSniffer(); pgt::testPregen();
   std::printf("\n%d checks, %d failures\n", checks, fails); return fails ? 1 : 0;
 }

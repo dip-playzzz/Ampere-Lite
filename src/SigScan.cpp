@@ -1,5 +1,7 @@
 #include "SigScan.hpp"
+#include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -58,6 +60,25 @@ std::vector<Region> executableRegions(std::string_view lib) {
     if (perms[0] == 'r' && perms[2] == 'x') out.push_back({uintptr_t(s), uintptr_t(e)});
   }
   return out;
+}
+std::vector<Region> dataRegions(std::string_view lib) {
+  std::vector<Region> out; std::ifstream f("/proc/self/maps"); std::string line;
+  while (std::getline(f, line)) {
+    if (line.find(lib) == std::string::npos) continue;
+    unsigned long long s = 0, e = 0; char perms[8] = {0};
+    if (std::sscanf(line.c_str(), "%llx-%llx %7s", &s, &e, perms) != 3) continue;
+    if (perms[0] == 'r' && perms[2] != 'x') out.push_back({uintptr_t(s), uintptr_t(e)});
+  }
+  return out;
+}
+bool libraryRange(std::string_view lib, uintptr_t& lo, uintptr_t& hi) {
+  std::ifstream f("/proc/self/maps"); std::string line; lo = UINTPTR_MAX; hi = 0;
+  while (std::getline(f, line)) {
+    if (line.find(lib) == std::string::npos) continue;
+    unsigned long long s = 0, e = 0; if (std::sscanf(line.c_str(), "%llx-%llx", &s, &e) != 2) continue;
+    lo = std::min<uintptr_t>(lo, uintptr_t(s)); hi = std::max<uintptr_t>(hi, uintptr_t(e));
+  }
+  return hi > lo;
 }
 bool libraryMapped(std::string_view lib) { std::ifstream f("/proc/self/maps"); std::string line; while (std::getline(f, line)) if (line.find(lib) != std::string::npos) return true; return false; }
 
