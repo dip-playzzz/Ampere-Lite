@@ -118,14 +118,6 @@ struct GameBridgeConfig {
   std::string libraryName = "libminecraftpe.so";
 };
 
-struct ChunkPregenConfig {
-  // Asks the game to generate chunks OUTSIDE the player's view and feeds the real terrain to the LOD. The chunks are generated and saved
-  // by the game itself, so they become part of the world on disk. Off by default.
-  bool enabled = false;
-  int speed = 2;                    // 0 paused, 1 light, 2 normal, 3 fast, 4 very fast, 5 extreme (more CPU/RAM, possible stutter)
-  int radiusChunks = 32;            // how far from the player to generate (8..96)
-};
-
 struct AmpereLiteConfig {
   int version = 1;
   GeneralConfig general;
@@ -142,7 +134,6 @@ struct AmpereLiteConfig {
   TextureConfig textures;
   MemoryPressureConfig memoryPressure;
   GameBridgeConfig gameBridge;
-  ChunkPregenConfig chunkPregen;
 };
 
 }  // namespace fl

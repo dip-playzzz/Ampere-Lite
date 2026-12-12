@@ -25,8 +25,6 @@ size_t scan(const uint8_t* data, size_t len, const Pattern& p, size_t* firstOffs
 struct Region { uintptr_t start = 0, end = 0; };
 std::vector<Region> executableRegions(std::string_view libraryName);   // r-x mappings from /proc/self/maps
 bool libraryMapped(std::string_view libraryName);
-std::vector<Region> dataRegions(std::string_view libraryName);          // readable, non-executable mappings of the library (vtables live here)
-bool libraryRange(std::string_view libraryName, uintptr_t& lo, uintptr_t& hi);   // lowest start / highest end of its named mappings
 
 struct Hit {
   uintptr_t address = 0;

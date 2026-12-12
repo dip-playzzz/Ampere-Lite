@@ -49,7 +49,6 @@ inline const std::vector<ModuleDef>& modules() {
     M("amperelite.general", "Ampere Lite - General", "Master switch and diagnostics.", &AmpereLiteConfig::general, &GeneralConfig::enabled),
     M("amperelite.lod", "Ampere Lite - LOD Terrain", "Distant terrain levels, VRAM pool and disk cache.", &AmpereLiteConfig::lod, &LodConfig::enabled),
     M("amperelite.distant", "Ampere Lite - Distant Generation", "Provisional LOD for ungenerated chunks (<= 2x vanilla distance).", &AmpereLiteConfig::distantGeneration, &DistantGenConfig::enabled),
-    M("amperelite.pregen", "Ampere Lite - Chunk Pre-generation", "Generate far chunks so the LOD shows real terrain. Chunks are saved into the world.", &AmpereLiteConfig::chunkPregen, &ChunkPregenConfig::enabled),
     M("amperelite.culling", "Ampere Lite - Culling", "Frustum, HZB, GPU-driven indirect draws, temporal reuse, occlusion queries.", &AmpereLiteConfig::culling, &CullingConfig::frustum),
     M("amperelite.prepass", "Ampere Lite - Depth Prepass", "Two-phase depth/colour rendering, predictive Early-Z.", &AmpereLiteConfig::prepass, &PrepassConfig::depthPrepass),
     M("amperelite.entities", "Ampere Lite - Entities", "Partial visibility, instancing, meshlet culling.", &AmpereLiteConfig::entities, &EntityConfig::visibilityTester),
@@ -85,9 +84,6 @@ inline const std::vector<Binding>& bindings() {
     B("amperelite.distant", "maxMultiplier", "Max distance (x vanilla)", &AmpereLiteConfig::distantGeneration, &DistantGenConfig::maxMultiplier, 1.f, 2.f),
     B("amperelite.distant", "tintProvisional", "Tint provisional terrain", &AmpereLiteConfig::distantGeneration, &DistantGenConfig::tintProvisional),
     B("amperelite.distant", "worldSeed", "World seed", &AmpereLiteConfig::distantGeneration, &DistantGenConfig::worldSeed, -2147483647, 2147483647),
-
-    B("amperelite.pregen", "speed", "Speed (0 paused .. 5 extreme)", &AmpereLiteConfig::chunkPregen, &ChunkPregenConfig::speed, 0, 5),
-    B("amperelite.pregen", "radiusChunks", "Radius (chunks)", &AmpereLiteConfig::chunkPregen, &ChunkPregenConfig::radiusChunks, 8, 96),
 
     B("amperelite.culling", "frustum", "Frustum culling", &AmpereLiteConfig::culling, &CullingConfig::frustum),
     B("amperelite.culling", "hzb", "HZB occlusion culling", &AmpereLiteConfig::culling, &CullingConfig::hzb),

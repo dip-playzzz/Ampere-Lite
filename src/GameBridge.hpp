@@ -12,7 +12,6 @@ class GameBridge {
   bool install(AmpereLiteRenderer* renderer, const AmpereLiteConfig& cfg);   // idempotent
   void uninstall();
   void applyRuntimeConfig(const GameBridgeConfig& c);   // sniffGlMatrices / applyDynamicResolution take effect immediately
-  void applyPregenConfig(const AmpereLiteConfig& c);   // chunk pre-generation on/off, speed, radius (hooks are installed on first enable)
   bool glHooksInstalled() const { return mGlHooks; }
   bool cameraHooked() const { return mCamera; }
   bool chunkHooked() const { return mChunk; }

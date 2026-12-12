@@ -1,4 +1,4 @@
-# Ampere Lite 1.3.0 — LeviLauncher native mod (arm64-v8a)
+# Ampere Lite 1.2.3 — LeviLauncher native mod (arm64-v8a)
 
 Ampere Lite (a fork of Fluidium) is a `preload-native` mod for LeviLauncher/Preloader: aggressive culling plus
 Distant-Horizons-style LOD for mobile TBDR GPUs. One Mod Menu module per optimisation family; everything is also in `config/config.json`.
@@ -8,42 +8,6 @@ Distant-Horizons-style LOD for mobile TBDR GPUs. One Mod Menu module per optimis
 ## Credits
 - **dip-playzzz**: AmpereLite 1.1.0 (rename, Minecraft 1.26.66 update, Dimensity 6300 / Mali profile, repo and CI)
 - **Craftandoof**: original creator of Fluidium
-
-## 1.3.0: Chunk pre-generation (ported from LeviLOD)
-New Mod Menu module **Chunk Pre-generation** (off by default; config section `chunkPregen`: `enabled`, `speed` 0-5, `radiusChunks` 8-96).
-It asks the game's own `MainChunkSource` to generate chunks far outside the view, waits until each chunk is fully generated, reads the top
-block of every column and feeds the result to the LOD cache as **real** terrain (replacing provisional Distant Generation columns).
-**The chunks are generated and saved by the game, so they become part of the world on disk.** Pause it (speed 0) or turn it off to stop.
-
-Ported from LeviLOD's `probe.h` / `lodinject.h`, and reworked:
-- **No hard-coded addresses.** The LeviLOD generator only worked on 1.26.66.1 (fixed RVAs; anything else logged "different version" and did
-  nothing). Here one unique signature (`getExistingChunk`, vtable slot 4) is enough: the vtable is found in the library's data at run time and
-  destructor / shutdown / `getRandomChunk` / `getOrLoadChunk` are read from the neighbouring slots; the uniform sub-chunk storage vtable is found
-  by its two tiny methods. On 26.70 all of this was checked against the real library (`tools/find_chunksource_vtable.py <libminecraftpe.so>`
-  repeats it offline: vtable `0x13ee8198`, uniform-storage vtable `0x13ee8a60`).
-- **Struct offsets are calibrated, not trusted.** In 26.70 the `LevelChunk` sub-chunk vector moved from `+0x180` to `+0x1C8` (state `+0xB8`,
-  position `+0x50` and the 11 = ready state were re-checked by disassembly). The first ready chunk is used to find the sub-chunk vector, the
-  storage pointer inside a sub-chunk and the block -> name offsets; it must find the literal `minecraft:air` or the feature switches itself off
-  with a log line instead of writing garbage.
-- **Real coordinates, no alignment.** LeviLOD had to guess how its LOD map lined up with the world (a vote over many chunks). Ampere's LOD
-  cache already uses world chunk coordinates, so that whole step is gone.
-- **Overworld only.** Only chunks with min Y = -64 are delivered; Nether/End chunks can never enter the overworld cache. The engine follows the
-  game when it switches chunk source (dimension change) instead of staying tied to the first source it saw.
-
-Bugs found in LeviLOD's generator and fixed in the port:
-1. Fixed RVAs: wrong on every build but 1.26.66.1 (generator silently off).
-2. `LevelChunk` offsets unverified on newer builds (`+0x180` is `+0x1C8` in 26.70).
-3. Every sub-chunk storage had to be readable for 0x1000 bytes. A small object (uniform air/stone, ~0x40 bytes) near the end of a mapped page
-   failed that test and the whole sub-chunk was treated as unreadable. Reads now fall back down to 16 bytes (caught by the new host tests).
-4. Palette read capped at 64 entries: indices >= 64 (8-bit palettes) were turned into an unknown solid block.
-5. The generator stayed tied to the first `MainChunkSource` ever seen, so after a dimension change it kept feeding chunks of the wrong dimension.
-6. Unbounded queue of generated chunks when the LOD thread was not draining it, and a debug dump (`levilod_gen.txt`, ~2 KB per chunk) written to the
-   Download folder on every run (dropped; logging goes through the normal mod log).
-7. Palette-bit detection relied only on "looks like a heap pointer"; it now also checks the entry count stored after the palette.
-The host tests build a fake game (chunks, storages, blocks, a chunk source with a generation state machine) and cover the decoder, both layouts
-(default and shifted), the whole engine, pause, wrong dimension, dimension switch, destructor-without-shutdown and calibration failure.
-**Not verified on a device**: nothing here was run inside the game. The block-name and storage offsets are found at run time, so if they differ the
-log says `pregen: could not calibrate ...` and the module stays off.
 
 ## 1.2.3: Minecraft 26.70
 - **Targets 1.26.70.** The `DynamicResolutionController::update` signature was scanned against `libminecraftpe` 26.70 (arm64-v8a): it matches

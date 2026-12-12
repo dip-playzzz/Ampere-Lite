@@ -13,7 +13,6 @@ template <> struct Schema<fl::AmpereLiteConfig> {
     if (name == "general") return {"General", "Master switch and diagnostics.", std::nullopt, std::nullopt, false};
     if (name == "lod") return {"LOD terrain", "Distant terrain renderer (levels, distance, VRAM pool, disk cache).", std::nullopt, std::nullopt, false};
     if (name == "distantGeneration") return {"Distant Generation", "Provisional LOD for never-generated chunks (max 2x vanilla distance).", std::nullopt, std::nullopt, false};
-    if (name == "chunkPregen") return {"Chunk pre-generation", "Generate chunks beyond the view so the LOD shows real terrain (the game saves them into the world).", std::nullopt, std::nullopt, false};
     if (name == "culling") return {"Culling", "Frustum, HZB, GPU-driven draws, temporal reuse, occlusion queries, sorting.", std::nullopt, std::nullopt, false};
     if (name == "prepass") return {"Depth prepass", "Two-phase depth/colour rendering and predictive Early-Z.", std::nullopt, std::nullopt, false};
     if (name == "entities") return {"Entities", "Visibility tester, instancing and meshlet culling.", std::nullopt, std::nullopt, false};

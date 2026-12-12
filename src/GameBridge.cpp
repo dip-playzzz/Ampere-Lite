@@ -10,10 +10,6 @@
 #include "MatrixSniffer.hpp"
 #include "SigScan.hpp"
 #include "GameBridgeDefaults.hpp"
-#include "PregenCore.hpp"
-#include <sys/syscall.h>
-#include <unistd.h>
-#include <cstring>
 
 namespace fl {
 namespace {
@@ -210,154 +206,6 @@ bool hookDrc() {
   gDrcHooked = true; FL_LOGI("bridge: dynamic-resolution hook @{:x} via pattern #{} (needs Video > Upscaling on)", hit->address, hit->patternIndex);
   return true;
 }
-
-// ---------------------------------------------------------------- chunk pre-generation (MainChunkSource hooks)
-// Addresses are NOT hard-coded: one unique signature finds getExistingChunk (vtable slot 4); the vtable is the only place in the library's
-// data that points at it; destructor / shutdown / getRandomChunk / getOrLoadChunk are the neighbouring slots (0 / 2 / 5 / 9). The
-// "uniform storage" vtable is the one in the same data neighbourhood whose slot 4 is `ldr x0,[x0,#8]; ret` and slot 6 is `mov w0,#1; ret`.
-struct ProcMem final : pregen::Mem {
-  bool read(uintptr_t a, void* d, size_t n) const override { return sig::safeRead(d, reinterpret_cast<const void*>(a & 0x00FFFFFFFFFFFFFFull), n); }
-};
-ProcMem gProcMem;
-std::atomic<pregen::Engine*> gPregen{nullptr};     // created once, lives for the whole process (the detours stay installed)
-bool gPregenHooked = false; uintptr_t gMainVt = 0;
-ChunkPregenConfig gPregenCfg;
-pregen::SP16 (*oSlot9)(void*, const void*, int, bool) = nullptr;
-pregen::SP16 (*oSlot5)(void*, void*) = nullptr;
-void (*oChunkShutdown)(void*) = nullptr;
-void (*oChunkDtor)(void*) = nullptr;
-thread_local int tDepth9 = 0;
-std::atomic<unsigned long> gPregenSlot9Calls{0}, gPregenSlot5Calls{0};
-int myTid() { return int(::syscall(SYS_gettid)); }
-
-// shared_ptr<LevelChunk>::reset() on a libc++ control block. vtable: [2] __on_zero_shared, [4] __on_zero_shared_weak.
-void spRelease(void* ctrl) {
-  if (!ctrl) return;
-  auto* cb = static_cast<long*>(ctrl);
-  if (__atomic_add_fetch(&cb[1], -1, __ATOMIC_ACQ_REL) != -1) return;
-  auto** vt = *reinterpret_cast<void***>(ctrl);
-  reinterpret_cast<void (*)(void*)>(vt[2])(ctrl);
-  if (__atomic_load_n(&cb[2], __ATOMIC_ACQUIRE) == 0 || __atomic_add_fetch(&cb[2], -1, __ATOMIC_ACQ_REL) == -1) reinterpret_cast<void (*)(void*)>(vt[4])(ctrl);
-}
-pregen::SP16 callSlot9(void* s, const void* p, int m, bool ro) { return oSlot9(s, p, m, ro); }
-
-inline bool isMainSource(void* self) { return self && gMainVt && *reinterpret_cast<const uintptr_t*>(self) == gMainVt; }
-
-pregen::SP16 hkSlot9(void* self, const void* pos, int mode, bool ro) {
-  if (!isMainSource(self)) return oSlot9(self, pos, mode, ro);          // ChunkSource::getOrLoadChunk is shared with other chunk sources
-  ++tDepth9;
-  pregen::SP16 r = oSlot9(self, pos, mode, ro);
-  --tDepth9;
-  pregen::Engine* e = gPregen.load(std::memory_order_acquire);
-  if (!e || !pos || e->inPump()) return r;
-  const unsigned long calls = ++gPregenSlot9Calls;
-  if (calls == 1 || calls % 600 == 0) FL_LOGI("pregen: getOrLoad hook reached {} times (source {:x})", calls, reinterpret_cast<uintptr_t>(self));
-  Use gr; if (!gr) return r;
-  const int* p = static_cast<const int*>(pos);
-  const int tid = myTid();
-  e->onGameRequest(self, p[0], p[1], tid);
-  if (tDepth9 == 0 && e->shouldPump(self, false, tid)) e->pump(self);
-  return r;
-}
-// The game barely calls getOrLoadChunk when the player stands still; getRandomChunk is called every tick, so pump from there too.
-pregen::SP16 hkSlot5(void* self, void* rnd) {
-  pregen::SP16 r = oSlot5(self, rnd);
-  pregen::Engine* e = gPregen.load(std::memory_order_acquire);
-  if (!e || tDepth9 != 0 || e->inPump()) return r;
-  const unsigned long calls = ++gPregenSlot5Calls;
-  if (calls == 1 || calls % 600 == 0) FL_LOGI("pregen: getRandomChunk hook reached {} times (source {:x})", calls, reinterpret_cast<uintptr_t>(self));
-  Use gr; if (!gr) return r;
-  const int tid = myTid();
-  if (e->shouldPump(self, true, tid)) e->pump(self);
-  return r;
-}
-void hkChunkShutdown(void* self) {
-  if (auto* e = gPregen.load(std::memory_order_acquire)) e->onShutdown(self);
-  oChunkShutdown(self);
-}
-void hkChunkDtor(void* self) {
-  if (auto* e = gPregen.load(std::memory_order_acquire)) e->onDtor(self);
-  oChunkDtor(self);
-}
-
-bool readWord(uintptr_t a, uint64_t& v) { return sig::safeRead(&v, reinterpret_cast<const void*>(a), 8); }
-bool inRegions(const std::vector<sig::Region>& rs, uintptr_t a) { for (auto& r : rs) if (a >= r.start && a < r.end) return true; return false; }
-bool funcHasWords(uintptr_t fn, size_t bytes, std::initializer_list<uint32_t> want) {
-  std::vector<uint32_t> code(bytes / 4);
-  if (!sig::safeRead(code.data(), reinterpret_cast<const void*>(fn), bytes)) return false;
-  for (uint32_t w : want) if (std::find(code.begin(), code.end(), w) == code.end()) return false;
-  return true;
-}
-
-struct PregenAddrs { uintptr_t vt = 0, dtor = 0, shutdown = 0, slot5 = 0, slot9 = 0, uniformVt = 0, libLo = 0, libHi = 0; };
-bool resolvePregen(PregenAddrs& a) {
-  auto hit = sig::resolveAny(defaults::chunkSourceSlot4Signatures(), gCfg.libraryName);
-  if (!hit) { FL_LOGW("pregen: MainChunkSource::getExistingChunk not found in this game build; chunk pre-generation unavailable"); return false; }
-  if (hit->matches > 1) { FL_LOGW("pregen: slot-4 signature is ambiguous ({}+ matches); not hooking", hit->matches); return false; }
-  if (!sig::libraryRange(gCfg.libraryName, a.libLo, a.libHi)) return false;
-  const auto exec = sig::executableRegions(gCfg.libraryName), data = sig::dataRegions(gCfg.libraryName);
-  // the vtable: the unique 8-byte slot in the library's data that holds the function address
-  std::vector<uintptr_t> slots; std::vector<uint8_t> buf(1 << 20);
-  const uint64_t want = hit->address;
-  for (const auto& r : data)
-    for (uintptr_t base = r.start; base < r.end; base += buf.size()) {
-      size_t n = std::min<size_t>(buf.size(), r.end - base);
-      if (!sig::safeRead(buf.data(), reinterpret_cast<const void*>(base), n)) continue;
-      for (size_t o = 0; o + 8 <= n; o += 8) { uint64_t v; std::memcpy(&v, buf.data() + o, 8); if (v == want) slots.push_back(base + o); }
-    }
-  if (slots.size() != 1) { FL_LOGW("pregen: expected exactly one vtable slot for getExistingChunk, found {}; not hooking", slots.size()); return false; }
-  a.vt = slots[0] - 4 * 8;
-  uint64_t v[10];
-  for (int i = 0; i < 10; ++i) if (!readWord(a.vt + 8 * uintptr_t(i), v[i])) return false;
-  a.dtor = v[0]; a.shutdown = v[2]; a.slot5 = v[5]; a.slot9 = v[9];
-  for (uint64_t f : {v[0], v[2], v[5], v[9]}) if (!inRegions(exec, f)) { FL_LOGW("pregen: vtable slot {:x} is not code; layout differs, not hooking", f); return false; }
-  // getOrLoadChunk: calls vtable slot 4 (ldr x9,[x9,#0x20]) and slot 8 (ldr x9,[x8,#0x40]) and compares the chunk state with 11
-  if (!funcHasWords(a.slot9, 0x400, {0xf9401129u, 0xf9402109u, 0x71002d1fu})) { FL_LOGW("pregen: slot 9 does not look like getOrLoadChunk; not hooking"); return false; }
-  // the uniform-storage vtable: scan the data around the vtable
-  const uintptr_t lo = a.vt > 0x4000 ? a.vt - 0x4000 : 0; std::vector<uint8_t> win(0x8000);
-  if (!sig::safeRead(win.data(), reinterpret_cast<const void*>(lo), win.size())) { std::fill(win.begin(), win.end(), 0); }
-  std::vector<uintptr_t> uni;
-  for (size_t o = 0; o + 8 * 8 <= win.size(); o += 8) {
-    uint64_t f4, f6; std::memcpy(&f4, win.data() + o + 32, 8); std::memcpy(&f6, win.data() + o + 48, 8);
-    if (!inRegions(exec, f4) || !inRegions(exec, f6)) continue;
-    uint32_t w4[2], w6[2];
-    if (!sig::safeRead(w4, reinterpret_cast<const void*>(f4), 8) || !sig::safeRead(w6, reinterpret_cast<const void*>(f6), 8)) continue;
-    if (w4[0] == 0xf9400400u && w4[1] == 0xd65f03c0u && w6[0] == 0x52800020u && w6[1] == 0xd65f03c0u) uni.push_back(lo + o);   // ldr x0,[x0,#8];ret / mov w0,#1;ret
-  }
-  if (uni.size() != 1) { FL_LOGW("pregen: could not identify the uniform sub-chunk storage vtable ({} candidates); not hooking", uni.size()); return false; }
-  a.uniformVt = uni[0];
-  return true;
-}
-
-bool hookPregen() {
-  if (gPregenHooked) return true;
-  PregenAddrs a;
-  if (!resolvePregen(a)) return false;
-  pregen::Env env; env.mem = &gProcMem; env.libLo = a.libLo; env.libHi = a.libHi; env.uniformVt = a.uniformVt; env.ptrTag = 0xb4;
-  pregen::Ops ops; ops.getOrLoad = &callSlot9; ops.release = &spRelease;
-  auto* e = new pregen::Engine(env, ops);   // intentionally never freed: the detours outlive the mod instance
-  e->deliver = [](const pregen::ChunkSurface& s, const pregen::NameTable& nt) {
-    if (AmpereLiteRenderer* r = gR.load()) r->onGeneratedColumn(pregen::toColumn(s, nt));
-  };
-  e->setSpeed(gPregenCfg.speed); e->setRadius(gPregenCfg.radiusChunks);
-  gMainVt = a.vt;
-  bool ok = pl::memory::hook(reinterpret_cast<void*>(a.slot9), reinterpret_cast<void*>(&hkSlot9), reinterpret_cast<void**>(&oSlot9)) == 0;
-  ok = ok && pl::memory::hook(reinterpret_cast<void*>(a.slot5), reinterpret_cast<void*>(&hkSlot5), reinterpret_cast<void**>(&oSlot5)) == 0;
-  ok = ok && pl::memory::hook(reinterpret_cast<void*>(a.shutdown), reinterpret_cast<void*>(&hkChunkShutdown), reinterpret_cast<void**>(&oChunkShutdown)) == 0;
-  ok = ok && pl::memory::hook(reinterpret_cast<void*>(a.dtor), reinterpret_cast<void*>(&hkChunkDtor), reinterpret_cast<void**>(&oChunkDtor)) == 0;
-  if (!ok) { FL_LOGW("pregen: one or more chunk-source hooks failed (slot9={}, slot5={}, shutdown={}, dtor={}); pre-generation unavailable; partial hooks may remain installed", oSlot9 != nullptr, oSlot5 != nullptr, oChunkShutdown != nullptr, oChunkDtor != nullptr); gMainVt = 0; return false; }   // engine stays unpublished
-  gPregen.store(e, std::memory_order_release); gPregenHooked = true;
-  FL_LOGI("pregen: chunk source hooked (vtable {:x}, getOrLoad {:x}, getRandom {:x}, shutdown {:x}, dtor {:x}, uniform storage vtable {:x})", a.vt, a.slot9, a.slot5, a.shutdown, a.dtor, a.uniformVt);
-  return true;
-}
-void applyPregenToEngine() {
-  if (auto* e = gPregen.load()) {
-    FL_LOGI("pregen: applying config enabled={} speed={} radius={} renderer={}", gPregenCfg.enabled, gPregenCfg.speed, gPregenCfg.radiusChunks, gR.load() != nullptr);
-    e->setSpeed(gPregenCfg.speed); e->setRadius(gPregenCfg.radiusChunks);
-    if (gPregenCfg.enabled && gR.load()) e->setEnabled(true); else e->stop();
-  }
-}
-
 using DlopenFn = void* (*)(const char*, int); DlopenFn oDlopen = nullptr; thread_local bool tInInstall = false;
 
 bool installSignatureHooks(GameBridge* gb, bool& cam, bool& chunk) {
@@ -384,9 +232,6 @@ bool installSignatureHooks(GameBridge* gb, bool& cam, bool& chunk) {
     else FL_LOGW("bridge: none of the chunk patterns matched; only Distant Generation will feed the LOD");
   } else FL_LOGW("bridge: chunk hook not configured; LOD data comes from Distant Generation only");
 
-  // Chunk pre-generation (only hooked when the user turned it on)
-  if (gPregenCfg.enabled && hookPregen()) applyPregenToEngine();
-
   // Dynamic resolution
   if (gCfg.applyDynamicResolution && hookDrc()) gDrcOn = true;
   (void)gb; return true;
@@ -408,7 +253,7 @@ GameBridge& GameBridge::instance() { static GameBridge b; return b; }
 
 bool GameBridge::install(AmpereLiteRenderer* r, const AmpereLiteConfig& cfg) {
   if (mRenderer) return true;
-  mCfg = cfg.gameBridge; gCfg = mCfg; gPregenCfg = cfg.chunkPregen; if (!cfg.general.enabled) gPregenCfg.enabled = false;
+  mCfg = cfg.gameBridge; gCfg = mCfg;
   if (gCfg.dynamicResolutionSignatures.empty()) gCfg.dynamicResolutionSignatures = defaults::dynamicResolutionSignatures();
   bool b = false;
   if (!gBaseHooked) {
@@ -435,14 +280,12 @@ bool GameBridge::install(AmpereLiteRenderer* r, const AmpereLiteConfig& cfg) {
   }
   gDrcOn = gCfg.applyDynamicResolution && gDrcHooked;
   mRenderer = r; gR = r;                       // publish last: every hook and flag is ready
-  applyPregenToEngine();
   return mGlHooks;
 }
 
 void GameBridge::noteSignatureHooks(bool camera, bool chunk) { if (camera) mCamera = true; if (chunk) mChunk = true; }
 
 void GameBridge::uninstall() {
-  if (auto* e = gPregen.load()) e->stop();     // hand every held chunk back before the hooks go pass-through
   gR = nullptr; mRenderer = nullptr; gSniffOn = false; gDrcOn = false;   // detours stay installed but become pass-through
   // A hook may still be running inside the renderer on the render thread; the caller destroys the renderer next, so wait for it.
   for (int i = 0; i < 1000 && gBusy.load() > 0; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(2));
@@ -459,13 +302,6 @@ void GameBridge::applyRuntimeConfig(const GameBridgeConfig& c) {
   gSniffOn = mSniff && !mCamera;
   if (c.applyDynamicResolution && !gDrcHooked) { std::lock_guard<std::mutex> l(gSigMutex); if (gSigHooksDone) hookDrc(); }
   gDrcOn = c.applyDynamicResolution && gDrcHooked;
-}
-
-void GameBridge::applyPregenConfig(const AmpereLiteConfig& c) {
-  if (!mRenderer) return;
-  gPregenCfg = c.chunkPregen; if (!c.general.enabled) gPregenCfg.enabled = false;
-  if (gPregenCfg.enabled && !gPregenHooked) { std::lock_guard<std::mutex> l(gSigMutex); if (gSigHooksDone) hookPregen(); }
-  applyPregenToEngine();
 }
 
 }  // namespace fl
