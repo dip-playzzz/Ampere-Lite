@@ -449,6 +449,16 @@ void Engine::pump(void* source) {
   if (!lk.owns_lock()) return;
   if (nowMs - mLastPump < P.pumpMs || reinterpret_cast<uintptr_t>(source) != mMain.load()) return;
   mLastPump = nowMs;
+  static long long lastDiagMs = 0;
+  if (nowMs - lastDiagMs >= 10000) {
+    lastDiagMs = nowMs;
+    int vx0, vz0, vx1, vz1;
+    const bool haveView = readView(vx0, vz0, vx1, vz1);
+    if (haveView) FL_LOGI("pregen: runtime pump active; source={:x} speed={} view=({},{}..{},{}); held={} queue={}/{} generated={} requested={} decodeFail={} requestFail={} tiles={}",
+      reinterpret_cast<uintptr_t>(source), speed, vx0, vz0, vx1, vz1, mHeld.size(), mQueueIdx, mQueue.size(), mStats.generated, mStats.requested, mStats.decodeFail, mStats.requestFail, mStats.tilesOk);
+    else FL_LOGI("pregen: runtime pump active; source={:x} speed={} but player-view bounds are unavailable; held={} generated={} requested={}",
+      reinterpret_cast<uintptr_t>(source), speed, mHeld.size(), mStats.generated, mStats.requested);
+  }
   const long long us0 = nowUs();
   tInPump = true;
   struct Reset { ~Reset() { tInPump = false; } } reset;
@@ -469,7 +479,7 @@ void Engine::pump(void* source) {
       if (readView(a, b, c, d)) { mRadiusDone = true; releaseAll("radius complete"); FL_LOGI("pregen: radius of {} chunks complete ({} tiles)", mRadius.load(), mTilesDone.size()); }
     }
   }
-  if (!mTileActive) return;
+  if (!mTileActive) { if (mStats.requested == 0 && nowMs - lastDiagMs < 1000) FL_LOGI("pregen: pump has no active tile yet (waiting for player-view bounds)"); return; }
 
   for (int k = 0; k < P.req && mQueueIdx < mQueue.size() && (k == 0 || nowUs() - us0 < P.budgetUs / 2); ++k, ++mQueueIdx) {   // 1) requests
     int pos[2] = {mQueue[mQueueIdx].first, mQueue[mQueueIdx].second};

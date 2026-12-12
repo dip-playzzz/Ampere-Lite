@@ -227,6 +227,7 @@ pregen::SP16 (*oSlot5)(void*, void*) = nullptr;
 void (*oChunkShutdown)(void*) = nullptr;
 void (*oChunkDtor)(void*) = nullptr;
 thread_local int tDepth9 = 0;
+std::atomic<unsigned long> gPregenSlot9Calls{0}, gPregenSlot5Calls{0};
 int myTid() { return int(::syscall(SYS_gettid)); }
 
 // shared_ptr<LevelChunk>::reset() on a libc++ control block. vtable: [2] __on_zero_shared, [4] __on_zero_shared_weak.
@@ -249,6 +250,8 @@ pregen::SP16 hkSlot9(void* self, const void* pos, int mode, bool ro) {
   --tDepth9;
   pregen::Engine* e = gPregen.load(std::memory_order_acquire);
   if (!e || !pos || e->inPump()) return r;
+  const unsigned long calls = ++gPregenSlot9Calls;
+  if (calls == 1 || calls % 600 == 0) FL_LOGI("pregen: getOrLoad hook reached {} times (source {:x})", calls, reinterpret_cast<uintptr_t>(self));
   Use gr; if (!gr) return r;
   const int* p = static_cast<const int*>(pos);
   const int tid = myTid();
@@ -261,6 +264,8 @@ pregen::SP16 hkSlot5(void* self, void* rnd) {
   pregen::SP16 r = oSlot5(self, rnd);
   pregen::Engine* e = gPregen.load(std::memory_order_acquire);
   if (!e || tDepth9 != 0 || e->inPump()) return r;
+  const unsigned long calls = ++gPregenSlot5Calls;
+  if (calls == 1 || calls % 600 == 0) FL_LOGI("pregen: getRandomChunk hook reached {} times (source {:x})", calls, reinterpret_cast<uintptr_t>(self));
   Use gr; if (!gr) return r;
   const int tid = myTid();
   if (e->shouldPump(self, true, tid)) e->pump(self);
@@ -340,13 +345,14 @@ bool hookPregen() {
   ok = ok && pl::memory::hook(reinterpret_cast<void*>(a.slot5), reinterpret_cast<void*>(&hkSlot5), reinterpret_cast<void**>(&oSlot5)) == 0;
   ok = ok && pl::memory::hook(reinterpret_cast<void*>(a.shutdown), reinterpret_cast<void*>(&hkChunkShutdown), reinterpret_cast<void**>(&oChunkShutdown)) == 0;
   ok = ok && pl::memory::hook(reinterpret_cast<void*>(a.dtor), reinterpret_cast<void*>(&hkChunkDtor), reinterpret_cast<void**>(&oChunkDtor)) == 0;
-  if (!ok) { FL_LOGW("pregen: hooking the chunk source failed; pre-generation unavailable"); gMainVt = 0; return false; }   // engine stays unpublished
+  if (!ok) { FL_LOGW("pregen: one or more chunk-source hooks failed (slot9={}, slot5={}, shutdown={}, dtor={}); pre-generation unavailable; partial hooks may remain installed", oSlot9 != nullptr, oSlot5 != nullptr, oChunkShutdown != nullptr, oChunkDtor != nullptr); gMainVt = 0; return false; }   // engine stays unpublished
   gPregen.store(e, std::memory_order_release); gPregenHooked = true;
   FL_LOGI("pregen: chunk source hooked (vtable {:x}, getOrLoad {:x}, getRandom {:x}, shutdown {:x}, dtor {:x}, uniform storage vtable {:x})", a.vt, a.slot9, a.slot5, a.shutdown, a.dtor, a.uniformVt);
   return true;
 }
 void applyPregenToEngine() {
   if (auto* e = gPregen.load()) {
+    FL_LOGI("pregen: applying config enabled={} speed={} radius={} renderer={}", gPregenCfg.enabled, gPregenCfg.speed, gPregenCfg.radiusChunks, gR.load() != nullptr);
     e->setSpeed(gPregenCfg.speed); e->setRadius(gPregenCfg.radiusChunks);
     if (gPregenCfg.enabled && gR.load()) e->setEnabled(true); else e->stop();
   }
