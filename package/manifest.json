@@ -3,7 +3,7 @@
   "name": "Ampere Lite",
   "author": "dip-playzzz & Craftandoof (original creator)",
   "description": "Aggressive culling (HZB, GPU-driven indirect draws, depth prepass, temporal reuse), Distant-Horizons-style LOD and adaptive quality for TBDR mobile GPUs. Includes a Mali-G57 / Dimensity 6300 profile.",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "entry": "libamperelite.so",
   "icon": "icon.png",
   "minecraft_versions": [],
