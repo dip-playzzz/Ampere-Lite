@@ -46,6 +46,7 @@ class AmpereLiteRenderer {
   // ---- feeds from the game bridge
   void setCamera(const Mat4& view, const Mat4& proj);
   void onChunkLoaded(const ChunkSnapshot& snap);
+  void onGeneratedColumn(const LODColumn& col);   // real terrain from chunk pre-generation (game thread; copies, then hands off to a job)
   void setWorldDirectory(const std::string& dir);
   // ---- frame hooks (render thread, GL context current)
   void onSwapBuffers();

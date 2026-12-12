@@ -74,6 +74,8 @@ class AmpereLiteMod {
     c.lod.distanceChunks = std::clamp(c.lod.distanceChunks, 8, 160);
     c.lod.vanillaDistanceChunks = std::clamp(c.lod.vanillaDistanceChunks, 2, 64);
     c.distantGeneration.maxMultiplier = std::clamp(c.distantGeneration.maxMultiplier, 1.f, 2.f);   // hard cap: 2x vanilla
+    c.chunkPregen.speed = std::clamp(c.chunkPregen.speed, 0, 5);
+    c.chunkPregen.radiusChunks = std::clamp(c.chunkPregen.radiusChunks, 8, 96);
     c.culling.hzbIntervalFrames = std::clamp(c.culling.hzbIntervalFrames, 1, 8);
     c.culling.queryLatencyFrames = std::clamp(c.culling.queryLatencyFrames, 2, 3);
     c.entities.meshletTriangles = std::clamp(c.entities.meshletTriangles, 64, 128);
@@ -88,7 +90,7 @@ class AmpereLiteMod {
     { std::lock_guard<std::mutex> l(mMutex);
       if (!mConfigFile) return;
       edit(mConfigFile->value()); normalize(mConfigFile->value()); mConfigFile->save(); copy = mConfigFile->value(); }
-    if (mRenderer) { mRenderer->applyConfig(copy); fl::GameBridge::instance().applyRuntimeConfig(copy.gameBridge); }   // takes effect on the next frame, no restart needed
+    if (mRenderer) { mRenderer->applyConfig(copy); fl::GameBridge::instance().applyRuntimeConfig(copy.gameBridge); fl::GameBridge::instance().applyPregenConfig(copy); }   // takes effect on the next frame, no restart needed
   }
 
   bool registerMenu(const fl::AmpereLiteConfig& cfg) {

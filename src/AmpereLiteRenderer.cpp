@@ -85,6 +85,10 @@ void AmpereLiteRenderer::onChunkLoaded(const ChunkSnapshot& snap) {
   mBitmask.invalidateChunk(snap.cx, snap.cz);
 }
 
+void AmpereLiteRenderer::onGeneratedColumn(const LODColumn& col) {
+  if (mCfg.lod.enabled && mCache.isOpen()) mGenerator.submitColumn(col);
+}
+
 void AmpereLiteRenderer::setWorldDirectory(const std::string& dir) {
   mCache.close();
   mCache.open(dir, size_t(std::max(4, mCfg.lod.cacheMemoryMB)) << 20, mCfg.lod.persistToDisk);

@@ -19,4 +19,12 @@ void LODChunkGenerator::submit(const ChunkSnapshot& snap) {
   }, JobPriority::Lowest);
 }
 
+void LODChunkGenerator::submitColumn(const LODColumn& col) {
+  mJobs.submit([this, col] {
+    mCache.put(col);
+    ++mGenerated;
+    if (mReady) mReady(col.cx, col.cz, false);
+  }, JobPriority::Lowest);
+}
+
 }  // namespace fl
