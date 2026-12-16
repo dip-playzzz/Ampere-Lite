@@ -5,10 +5,6 @@ on:
   workflow_dispatch:
   release: { types: [published] }
 
-# The release step uploads the .levipack with the job token, which needs write access to contents (default is read-only).
-permissions:
-  contents: write
-
 jobs:
   host-tests:
     runs-on: ubuntu-24.04

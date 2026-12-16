@@ -53,10 +53,12 @@ MatrixKind classify(const float* m) {
 size_t scanBlock(const void* data, size_t bytes, FoundMatrix* out, size_t maxOut) {
   const auto* p = static_cast<const uint8_t*>(data); size_t n = 0;
   for (size_t off = 0; off + 64 <= bytes && n < maxOut; off += 4) {
-    float m[16]; std::memcpy(m, p + off, 64);
-    // quick reject: a projection has m[3]==0 && |m[11]|==1 ; a view has m[15]==1. Both need a 0 at [3] (or row-major equivalents) -> cheap test first
-    bool cheap = (std::fabs(m[11]) > 0.99f && std::fabs(m[11]) < 1.01f) || std::fabs(m[15] - 1.f) < 1e-3f || std::fabs(m[14]) > 0.99f;
+    // quick reject: a projection has |m[11]|==1; a view has m[15]==1; row-major forms have |m[14]|==1. Read just those three floats in
+    // place: copying 64 bytes at every 4-byte step of a 64 KB buffer upload cost ~1 MB of memcpy per upload on the render thread.
+    float f11, f14, f15; std::memcpy(&f11, p + off + 44, 4); std::memcpy(&f14, p + off + 56, 4); std::memcpy(&f15, p + off + 60, 4);
+    bool cheap = (std::fabs(f11) > 0.99f && std::fabs(f11) < 1.01f) || std::fabs(f15 - 1.f) < 1e-3f || std::fabs(f14) > 0.99f;
     if (!cheap) continue;
+    float m[16]; std::memcpy(m, p + off, 64);
     MatrixKind k = classify(m);
     if (k.projection || k.view) { out[n++] = {int(off), k.projection}; off += 60; }
   }

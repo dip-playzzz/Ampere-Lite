@@ -10,7 +10,9 @@ struct GeneralConfig {
   bool enabled = true;
   bool debugOverlay = false;
   bool verboseLog = false;
-  bool deviceProfile = true;        // auto-detect the GPU and cap settings to what it can sustain (e.g. Mali-G57 / Dimensity 6300)
+  bool deviceProfile = true;
+  int preset = 0;                   // 0 custom, 1 battery saver, 2 balanced, 3 smooth (90/120 Hz); applied once when selected in the menu
+  float workBudgetMs = 2.5f;        // CPU ms per frame the mod itself may spend; above it for ~1.5 s the mod lowers its own LOD work (0 = off)        // auto-detect the GPU and cap settings to what it can sustain (e.g. Mali-G57 / Dimensity 6300)
 };
 struct LodConfig {
   bool enabled = true;
@@ -64,6 +66,7 @@ struct SpeculativeConfig {
 struct AdaptiveConfig {
   bool enabled = true;
   float targetFrameMs = 16.6f;
+  int targetFps = 0;                // > 0 overrides targetFrameMs with 1000 / targetFps (e.g. 45, 60, 90)
   int windowFrames = 90;
   bool dynamicResolution = true;
   float minResolutionScale = 0.6f;

@@ -15,6 +15,9 @@ namespace fl::defaults {
 // checked with tools/sigscan.py. The layout WAS re-verified by disassembly on 26.70: the function that follows the matched one in .text
 // reads u8 obj+0x10; when it is 1 it computes the smoothed scale into double obj+0x90 (with obj+0x80/0x88 history and a flag at obj+0x98),
 // otherwise it clamps the scale to [.., 1.0] and stores it at double obj+0x00. That is exactly what hkDrc reads. Not run on a device.
+// 1.26.71.01_RC0 (arm64-v8a, libminecraftpe 26.71, 340,430,632 bytes, sha256 09179300...f76b78): still EXACTLY ONCE (file offset 0x1183cab4). In the 384-byte
+// window around the match 378 bytes equal 26.66's, and the instructions hkDrc depends on sit at the same positions in the function that follows
+// (ldrb [obj+0x10], str d [obj+0x90] x2, str d [obj+0x00] x2), checked with tools/check_game_update.py. Static check only; not run on a device.
 // Only verified by its authors on 1.26.52. Other builds need a new pattern (add it to gameBridge.dynamicResolutionSignatures;
 // the resolver tries the list in order, like mtbinloader2's RPMC_PATTERNS).
 inline std::vector<std::string> dynamicResolutionSignatures() {

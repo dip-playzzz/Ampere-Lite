@@ -5,6 +5,7 @@
         "minEntityScale": 0.5,
         "minLodScale": 0.4000000059604645,
         "minResolutionScale": 0.6000000238418579,
+        "targetFps": 0,
         "targetFrameMs": 16.600000381469727,
         "windowFrames": 90
     },
@@ -56,7 +57,9 @@
         "debugOverlay": false,
         "deviceProfile": true,
         "enabled": true,
-        "verboseLog": false
+        "preset": 0,
+        "verboseLog": false,
+        "workBudgetMs": 2.5
     },
     "lod": {
         "cacheMemoryMB": 64,

@@ -29,11 +29,12 @@ void AdaptiveQualityManager::pushFrame(double ms) {
 void AdaptiveQualityManager::apply() {
   // Order of sacrifice: resolution and LOD distance first, entities and speculative distance later.
   auto lerp = [&](float mn, float lv) { return mn + (1.f - mn) * lv; };
-  float lv = mLevel;
-  mQ.lodDistanceScale = std::max(0.1f, lerp(mCfg.minLodScale, lv) * mCap);
-  mQ.entityDistanceScale = std::max(0.1f, lerp(mCfg.minEntityScale, std::sqrt(lv)) * std::sqrt(mCap));
+  // mSelfCap (the mod's own work budget) only shrinks the mod's LOD / entity / cache work; it never lowers the game's render resolution.
+  float lv = mLevel; const float cap = mCap * mSelfCap;
+  mQ.lodDistanceScale = std::max(0.1f, lerp(mCfg.minLodScale, lv) * cap);
+  mQ.entityDistanceScale = std::max(0.1f, lerp(mCfg.minEntityScale, std::sqrt(lv)) * std::sqrt(cap));
   mQ.resolutionScale = mCfg.dynamicResolution ? std::clamp(lerp(mCfg.minResolutionScale, lv * lv) * std::sqrt(mCap), mCfg.minResolutionScale * 0.8f, 1.f) : 1.f;
-  mQ.speculativeDistanceScale = std::max(0.25f, lerp(0.5f, lv) * mCap);
+  mQ.speculativeDistanceScale = std::max(0.25f, lerp(0.5f, lv) * cap);
 }
 
 }  // namespace fl

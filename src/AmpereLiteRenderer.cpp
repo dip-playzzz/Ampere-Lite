@@ -65,6 +65,7 @@ void AmpereLiteRenderer::applyConfig(const AmpereLiteConfig& cfg) { { std::lock_
 void AmpereLiteRenderer::applyPendingConfig() {
   AmpereLiteConfig c; { std::lock_guard<std::mutex> l(mCfgMutex); c = mPending; } mCfgDirty = false;
   if (c.general.deviceProfile) DeviceProfile::apply(mDevice, c);   // clamp-only caps for weak GPUs
+  if (c.adaptive.targetFps > 0) c.adaptive.targetFrameMs = 1000.f / float(std::clamp(c.adaptive.targetFps, 20, 240));   // fps wins over ms
   mCfg = c;
   mLod.configure(c); mDistant.configure(c.distantGeneration); mPrepass.configure(c.prepass); mAdaptive.configure(c.adaptive);
   mThermal.configure(c.power); mSleep.configure(c.sleep); mPrefetch.configure(c.prefetch); mBitmask.configure(c.speculative);
@@ -76,7 +77,7 @@ void AmpereLiteRenderer::applyPendingConfig() {
   if (c.memoryPressure.enabled == false) mQuality.aggressiveEviction = 0;
 }
 
-void AmpereLiteRenderer::setCamera(const Mat4& v, const Mat4& p) { std::lock_guard<std::mutex> l(mCamMutex); mView = v; mProj = p; mHaveCamera = true; }
+void AmpereLiteRenderer::setCamera(const Mat4& v, const Mat4& p) { std::lock_guard<std::mutex> l(mCamMutex); mView = v; mProj = p; mHaveCamera.store(true, std::memory_order_release); }
 
 void AmpereLiteRenderer::onChunkLoaded(const ChunkSnapshot& snap) {
   mChunkEvents.fetch_add(1, std::memory_order_relaxed);
@@ -133,6 +134,12 @@ void AmpereLiteRenderer::onSwapBuffers() {
   if (mCfgDirty) applyPendingConfig();
   if (mCfg.general.enabled) mAdaptive.pushFrame(dt);
   openDefaultWorldIfNeeded();
+  // The LOD cache used to be written only when the world closed (a phone kills a backgrounded game instead, losing the whole session) and
+  // its memory budget was never enforced. Every ~15 s, one lowest-priority job writes dirty regions and drops clean ones beyond budget.
+  if (mCache.isOpen() && mFrame - mLastMaintFrame >= 900 && !mMaintBusy.exchange(true)) {
+    mLastMaintFrame = mFrame;
+    mJobs.submit([this] { mCache.flush(); mCache.trim(); mMaintBusy = false; }, JobPriority::Lowest);
+  }
   if (mCfg.general.debugOverlay && mFrame % 300 == 0) FL_LOGI("{}", statusLine());
 }
 
@@ -182,6 +189,7 @@ void AmpereLiteRenderer::onSceneEnd(GLuint fbo, int w, int h) {
   if (w <= 0 || h <= 0) return;   // viewport unknown (first frame, before GL entry points were resolved)
   mActive = true;
   gl::StateGuard guard;
+  gl::StateGuard::neutralizeDrawState();   // the game may have left blend / scissor / stencil on: it must not affect the mod's geometry
   const double workStart = nowMs();
   if (mCfg.culling.occlusionQueries && mCull.queries().ready()) {
     fv.likelyVisible = [this](int cx, int cz) { return mCull.queries().likelyVisible(queryGroup(cx, cz)); };
@@ -238,6 +246,12 @@ void AmpereLiteRenderer::onSceneEnd(GLuint fbo, int w, int h) {
   }
   mLastW = w; mLastH = h;
   mWorkMsEma = mWorkMsEma * 0.95 + (nowMs() - workStart) * 0.05;
+  // Work budget: if the mod itself keeps costing more CPU time than allowed, shrink its own LOD / entity work (never the render resolution).
+  const float cap = mGov.update(mWorkMsEma, double(mCfg.general.workBudgetMs));
+  if (cap != mSelfCap) {
+    FL_LOGI("work budget {:.2f} ms: mod CPU time {:.2f} ms -> own quality cap {:.2f} (was {:.2f})", mCfg.general.workBudgetMs, mWorkMsEma, cap, mSelfCap);
+    mSelfCap = cap; mAdaptive.setSelfCap(cap);
+  }
 }
 
 std::string AmpereLiteRenderer::statusLine() const {

@@ -43,18 +43,21 @@ class AmpereLiteMod {
 
   bool enable() {
     fl::AmpereLiteConfig cfg = snapshot();
-    mRenderer = std::make_unique<fl::AmpereLiteRenderer>();
-    mRenderer->init(mSelf.getJavaVM(), mSelf.getDataDir(), cfg);
-    if (cfg.general.enabled) fl::GameBridge::instance().install(mRenderer.get(), cfg);
+    auto r = std::make_shared<fl::AmpereLiteRenderer>();
+    r->init(mSelf.getJavaVM(), mSelf.getDataDir(), cfg);
+    { std::lock_guard<std::mutex> l(mRendMutex); mRenderer = r; }
+    if (cfg.general.enabled) fl::GameBridge::instance().install(r.get(), cfg);
     return registerMenu(cfg);
   }
 
   bool disable() {
     unregisterMenu();
     // Hooks stay live until the render thread has freed the GL resources (needs its GL context), then they are removed.
-    if (mRenderer) { mRenderer->requestGlRelease(); mRenderer->waitGlReleased(1500); }
+    std::shared_ptr<fl::AmpereLiteRenderer> r; { std::lock_guard<std::mutex> l(mRendMutex); r = mRenderer; }   // menu callbacks hold their own copy
+    if (r) { r->requestGlRelease(); r->waitGlReleased(1500); }
     fl::GameBridge::instance().uninstall();
-    if (mRenderer) { mRenderer->shutdown(); mRenderer.reset(); }
+    if (r) r->shutdown();
+    { std::lock_guard<std::mutex> l(mRendMutex); mRenderer.reset(); }
     return true;
   }
 
@@ -65,7 +68,7 @@ class AmpereLiteMod {
 
  private:
   ll::mod::NativeMod& mSelf; std::mutex mMutex; std::optional<pl::config::ConfigFile<fl::AmpereLiteConfig>> mConfigFile;
-  std::unique_ptr<fl::AmpereLiteRenderer> mRenderer;
+  std::mutex mRendMutex; std::shared_ptr<fl::AmpereLiteRenderer> mRenderer;   // shared: a Mod Menu callback may run while disable() tears down
 
   static void normalize(fl::AmpereLiteConfig& c) {
     fl::AmpereLiteConfig d; c.version = d.version;
@@ -78,6 +81,10 @@ class AmpereLiteMod {
     c.culling.queryLatencyFrames = std::clamp(c.culling.queryLatencyFrames, 2, 3);
     c.entities.meshletTriangles = std::clamp(c.entities.meshletTriangles, 64, 128);
     c.textures.astcBlock = c.textures.astcBlock >= 6 ? 6 : 4;
+    c.general.preset = std::clamp(c.general.preset, 0, 3);
+    c.general.workBudgetMs = std::clamp(c.general.workBudgetMs, 0.f, 10.f);
+    c.adaptive.targetFps = c.adaptive.targetFps <= 0 ? 0 : std::clamp(c.adaptive.targetFps, 20, 240);
+    c.adaptive.targetFrameMs = std::clamp(c.adaptive.targetFrameMs, 4.f, 100.f);
     c.entities.skipEntitiesInLod = true;                                                          // spec: no entities in LOD chunks
   }
 
@@ -88,7 +95,12 @@ class AmpereLiteMod {
     { std::lock_guard<std::mutex> l(mMutex);
       if (!mConfigFile) return;
       edit(mConfigFile->value()); normalize(mConfigFile->value()); mConfigFile->save(); copy = mConfigFile->value(); }
-    if (mRenderer) { mRenderer->applyConfig(copy); fl::GameBridge::instance().applyRuntimeConfig(copy.gameBridge); }   // takes effect on the next frame, no restart needed
+    std::shared_ptr<fl::AmpereLiteRenderer> r; { std::lock_guard<std::mutex> l(mRendMutex); r = mRenderer; }
+    if (r) {
+      r->applyConfig(copy);                                                          // takes effect on the next frame, no restart needed
+      if (copy.general.enabled) fl::GameBridge::instance().install(r.get(), copy);   // started disabled and switched on at runtime: hook up now (no-op if already installed)
+      fl::GameBridge::instance().applyRuntimeConfig(copy.gameBridge);
+    }
   }
 
   bool registerMenu(const fl::AmpereLiteConfig& cfg) {

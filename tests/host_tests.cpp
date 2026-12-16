@@ -25,6 +25,9 @@
 #include "../src/SigScan.hpp"
 #include "../src/MatrixSniffer.hpp"
 #include "../src/GameBridgeDefaults.hpp"
+#include "../src/Presets.hpp"
+#include "../src/WorkGovernor.hpp"
+#include <random>
 
 static int fails = 0, checks = 0;
 #define CHECK(c) do { ++checks; if (!(c)) { ++fails; std::printf("  FAIL %s:%d  %s\n", __FILE__, __LINE__, #c); } } while (0)
@@ -335,7 +338,67 @@ static void testSigAndSniffer() {
   MatrixSniffer s3; toColumnMajor(p, true, rm); s3.feedMatrix(rm, true); CHECK(s3.projSeen() == 1);        // transpose flag path
 }
 
+
+static void testCacheMaintenance() {
+  std::printf("cache flush + trim (periodic maintenance)\n");
+  namespace fs = std::filesystem; fs::path dir = fs::temp_directory_path() / "fl_test_world_maint"; fs::remove_all(dir);
+  WorldLODCache c; CHECK(c.open(dir.string(), 1 << 20));
+  for (int r = 0; r < 8; ++r) for (int i = 0; i < 8; ++i) { LODColumn col = terrain(r * 64 + i, i); col.height[5] = uint16_t(100 + r); CHECK(c.put(col)); }   // 8 regions
+  CHECK(c.stats().regionsLoaded == 8);
+  c.setMemoryBudget(1);            // far below what is loaded
+  c.trim(); CHECK(c.stats().regionsLoaded == 8);                    // dirty data is never dropped before it is written
+  c.flush(); CHECK(c.stats().diskWrites == 8);
+  c.trim(); CHECK(c.stats().regionsLoaded < 8);                     // now clean: evicted down to the budget
+  LODColumn o; for (int r = 0; r < 8; ++r) { CHECK(c.get(r * 64 + 3, 3, o)); CHECK(o.height[5] == 100 + r); }   // every column is still reachable (reloaded from disk)
+  CHECK(c.stats().diskLoads > 0);
+  c.close(); fs::remove_all(dir);
+}
+
+static void testPresetsGovernorSniffer() {
+  std::printf("presets / work governor / sniffer prefilter\n");
+  // ---- presets: values stay inside the ranges the mod normalises; custom changes nothing; applying twice is a no-op
+  for (int p = 1; p <= 3; ++p) {
+    AmpereLiteConfig c; applyPreset(c, p); AmpereLiteConfig d = c; applyPreset(d, p);
+    CHECK(c.adaptive.targetFps >= 20 && c.adaptive.targetFps <= 240); CHECK(c.lod.distanceChunks >= 8 && c.lod.distanceChunks <= 160);
+    CHECK(c.lod.levelCount >= 1 && c.lod.levelCount <= 4); CHECK(c.culling.hzbIntervalFrames >= 1 && c.culling.hzbIntervalFrames <= 8);
+    CHECK(c.adaptive.minResolutionScale >= 0.3f && c.adaptive.minResolutionScale <= 1.f); CHECK(c.general.workBudgetMs >= 0.f && c.general.workBudgetMs <= 10.f);
+    CHECK(c.general.enabled && c.lod.enabled && c.culling.frustum);                                       // switches are never touched
+    CHECK(d.adaptive.targetFps == c.adaptive.targetFps && d.lod.distanceChunks == c.lod.distanceChunks);
+  }
+  { AmpereLiteConfig c, d; applyPreset(d, 0); CHECK(d.lod.distanceChunks == c.lod.distanceChunks && d.adaptive.targetFps == c.adaptive.targetFps); }
+  { AmpereLiteConfig c; c.distantGeneration.enabled = true; applyPreset(c, 2); CHECK(c.distantGeneration.enabled); applyPreset(c, 1); CHECK(!c.distantGeneration.enabled); }   // only battery saver turns it off
+  { AmpereLiteConfig a, b, c; applyPreset(a, 1); applyPreset(b, 2); applyPreset(c, 3);
+    CHECK(a.adaptive.targetFps < b.adaptive.targetFps && b.adaptive.targetFps < c.adaptive.targetFps); CHECK(a.lod.distanceChunks < b.lod.distanceChunks); }
+  { AmpereLiteConfig c; for (auto& b : menu::bindings()) if (b.key == "preset") { b.set(c, "1"); CHECK(c.general.preset == 1 && c.adaptive.targetFps == 30); b.set(c, "0"); CHECK(c.general.preset == 0 && c.adaptive.targetFps == 30); b.set(c, "99"); CHECK(c.general.preset == 3); } }
+  { bool fps = false, budget = false; for (auto& b : menu::bindings()) { fps |= b.key == "targetFps"; budget |= b.key == "workBudgetMs"; } CHECK(fps && budget); }
+  // ---- work governor
+  { WorkGovernor g; CHECK(g.update(1.0, 2.5) == 1.f);                                                       // under budget: nothing happens
+    float cap = 1.f; for (int i = 0; i < WorkGovernor::kOverFrames - 1; ++i) cap = g.update(4.0, 2.5); CHECK(cap == 1.f);   // not sustained long enough yet
+    cap = g.update(4.0, 2.5); CHECK(cap < 1.f && cap > 0.85f);                                              // first step down
+    for (int i = 0; i < 2000; ++i) cap = g.update(4.0, 2.5); CHECK(std::fabs(cap - WorkGovernor::kMinCap) < 1e-4f);   // floor, never zero
+    for (int i = 0; i < WorkGovernor::kUnderFrames * 3; ++i) cap = g.update(0.5, 2.5); CHECK(cap > WorkGovernor::kMinCap + 0.1f);    // recovers, slowly
+    for (int i = 0; i < 20000; ++i) cap = g.update(0.5, 2.5); CHECK(cap == 1.f);
+    for (int i = 0; i < 400; ++i) g.update(4.0, 2.5); CHECK(g.cap() < 1.f); g.update(4.0, 0.0); CHECK(g.cap() == 1.f); }                 // budget 0 = off
+  { WorkGovernor g; float cap = 1.f; for (int i = 0; i < 5000; ++i) cap = g.update(2.5, 2.5); CHECK(cap == 1.f); }                          // exactly at budget: stable, no flapping
+  // ---- self cap shrinks the mod's own work but never the render resolution
+  { QualityState q; AdaptiveQualityManager a(q); AdaptiveConfig ac; a.configure(ac);
+    float lod0 = q.lodDistanceScale.load(), res0 = q.resolutionScale.load(), ent0 = q.entityDistanceScale.load();
+    a.setSelfCap(0.5f); CHECK(q.lodDistanceScale.load() < lod0 * 0.6f); CHECK(q.entityDistanceScale.load() < ent0); CHECK(q.resolutionScale.load() == res0);
+    a.setExternalCap(0.5f); CHECK(q.resolutionScale.load() < res0);                                         // thermal cap still lowers resolution
+    a.setSelfCap(1.f); a.setExternalCap(1.f); CHECK(std::fabs(q.lodDistanceScale.load() - lod0) < 1e-5f); }
+  // ---- faster sniffer scan finds exactly what a full classification of every offset finds
+  { std::mt19937 rng(7); std::uniform_real_distribution<float> u(-100.f, 100.f); std::vector<uint8_t> buf(8192);
+    for (auto& b : buf) b = uint8_t(rng());
+    float p[16], v[16]; perspective(p, 1.2f, 2.1f, 0.1f, 500.f); viewYaw(v, 0.7f, 3.f, -64.f, 12.f);
+    std::memcpy(buf.data() + 1000, p, 64); std::memcpy(buf.data() + 4000, v, 64);
+    FoundMatrix f[8]; size_t n = scanBlock(buf.data(), buf.size(), f, 8);
+    size_t ref = 0; std::vector<FoundMatrix> rf;
+    for (size_t off = 0; off + 64 <= buf.size(); off += 4) { float m[16]; std::memcpy(m, buf.data() + off, 64); auto k = classify(m); if (k.projection || k.view) { rf.push_back({int(off), k.projection}); off += 60; ++ref; } }
+    CHECK(n == ref && n == 2); for (size_t i = 0; i < n && i < rf.size(); ++i) CHECK(f[i].offset == rf[i].offset && f[i].projection == rf[i].projection);
+    std::vector<float> noise(16384); for (auto& x : noise) x = u(rng); CHECK(scanBlock(noise.data(), noise.size() * 4, f, 8) == 0); }
+}
+
 int main() {
-  testMath(); testMesh(); testMeshColours(); testCache(); testGenAndDistant(); testHZB(); testCulling(); testPoolAllocator(); testASTC(); testSmall(); testEntities(); testMenu(); testSigAndSniffer();
+  testMath(); testMesh(); testMeshColours(); testCache(); testGenAndDistant(); testHZB(); testCulling(); testPoolAllocator(); testASTC(); testSmall(); testEntities(); testMenu(); testSigAndSniffer(); testPresetsGovernorSniffer(); testCacheMaintenance();
   std::printf("\n%d checks, %d failures\n", checks, fails); return fails ? 1 : 0;
 }
