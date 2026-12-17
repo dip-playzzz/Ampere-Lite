@@ -1,13 +1,26 @@
-# Ampere Lite 1.3.1 — LeviLauncher native mod (arm64-v8a)
+# Ampere Lite 1.3.2 — LeviLauncher native mod (arm64-v8a)
 
 Ampere Lite (a fork of Fluidium) is a `preload-native` mod for LeviLauncher/Preloader: aggressive culling plus
 Distant-Horizons-style LOD for mobile TBDR GPUs. One Mod Menu module per optimisation family; everything is also in `config/config.json`.
 
 > Not to be confused with **Ampere**, the separate closed-source rendering engine (`libampere.so`). This mod uses the `amperelite.*` ids and `libamperelite.so` so the two never clash.
 
+## Releasing (LeviMC Resources)
+Follows the LeviMC Android publishing tutorial. `lip.toml` describes the listing; CI builds `AmpereLite.mcmod` (the catalog file, same name on every release)
+and `AmpereLite-<version>.levipack` (manual import, identical contents) and attaches both to the GitHub Release.
+1. `python3 tools/bump_version.py X.Y.Z` (updates `package/manifest.json`, `lip.toml` and the tag-pinned logo URL), commit, push.
+2. Publish a release with tag `vX.Y.Z` (target = the branch with these files). CI fails early if the tag, `lip.toml` and the manifest disagree
+   (`tools/verify_release.py meta`), and checks the archive layout, the ARM64 ELF and the file name after packaging (`tools/verify_release.py package`).
+3. First release only: add `dip-playzzz/Ampere-Lite` to `content/mods/repos.txt` in LiteLDev/liteldev.github.io with a pull request. Later releases need no PR.
+Add a `LICENSE` file before publishing (the check warns while it is missing).
+
 ## Credits
 - **dip-playzzz**: AmpereLite 1.1.0 (rename, Minecraft 1.26.66 update, Dimensity 6300 / Mali profile, repo and CI)
 - **Craftandoof**: original creator of Fluidium
+
+## 1.3.2: new logo
+Minimal monochrome mark: a solid bolt (the ampere) inside a thin outline ring (the "Lite" version). `package/icon.png` is the icon the launcher shows (256x256);
+`assets/icon.png` (256x256) is the website / catalog logo and `assets/icon.svg` is the editable source (white on #0d0d0d, no gradients).
 
 ## 1.3.1: Minecraft 1.26.71
 - Targets 1.26.71.01_RC0. The default resolution-hook pattern needed **no change**: it matches exactly once on 26.66, 26.70 and 26.71 (`0x11931088`, `0x11816800`, `0x1183cab4`),

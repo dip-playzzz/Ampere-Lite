@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+ROOT=$(cd "$(dirname "$0")/.." && pwd); cd "$ROOT"; : "${DEPS:?set DEPS}"
+mkdir -p build/host
+SRC=$(ls src/*.cpp | grep -vE "Main.cpp|GameBridge.cpp|AmpereLiteRenderer.cpp")
+g++ -std=c++20 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -I shim -I src -I third_party/gles -I $DEPS/fmt/include \
+  tests/host_tests.cpp $SRC $DEPS/fmt/src/format.cc -x c third_party/lz4.c third_party/lz4hc.c -lpthread -ldl -o build/host/tests 2>&1 2>&1 | grep -E "error" -A3 | head -40 || true
+./build/host/tests

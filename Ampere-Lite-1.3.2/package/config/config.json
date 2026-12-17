@@ -1,0 +1,115 @@
+{
+    "adaptive": {
+        "dynamicResolution": true,
+        "enabled": true,
+        "minEntityScale": 0.5,
+        "minLodScale": 0.4000000059604645,
+        "minResolutionScale": 0.6000000238418579,
+        "targetFps": 0,
+        "targetFrameMs": 16.600000381469727,
+        "windowFrames": 90
+    },
+    "culling": {
+        "frontToBackSort": true,
+        "frustum": true,
+        "gpuDriven": true,
+        "hzb": true,
+        "hzbIntervalFrames": 2,
+        "occlusionQueries": true,
+        "queryLatencyFrames": 3,
+        "reverseZ": false,
+        "temporalMaxReuseFrames": 2,
+        "temporalReuse": true
+    },
+    "distantGeneration": {
+        "enabled": false,
+        "maxMultiplier": 2.0,
+        "tintProvisional": true,
+        "worldSeed": 0
+    },
+    "entities": {
+        "distanceBlocks": 96.0,
+        "instancing": true,
+        "meshletCulling": true,
+        "meshletTriangles": 96,
+        "skipEntitiesInLod": true,
+        "visibilityTester": true
+    },
+    "gameBridge": {
+        "applyDynamicResolution": true,
+        "autoDiscoverCameraOffsets": true,
+        "cameraPosOffset": -1,
+        "cameraSignature": "",
+        "cameraSignatures": [],
+        "chunkColorMapOffset": -1,
+        "chunkHeightmapOffset": -1,
+        "chunkLoadedSignature": "",
+        "chunkLoadedSignatures": [],
+        "chunkPosOffset": -1,
+        "dynamicResolutionSignatures": [],
+        "libraryName": "libminecraftpe.so",
+        "projMatrixOffset": -1,
+        "sniffGlMatrices": true,
+        "viewMatrixOffset": -1,
+        "worldDirectory": ""
+    },
+    "general": {
+        "debugOverlay": false,
+        "deviceProfile": true,
+        "enabled": true,
+        "preset": 0,
+        "verboseLog": false,
+        "workBudgetMs": 2.5
+    },
+    "lod": {
+        "cacheMemoryMB": 64,
+        "distanceChunks": 48,
+        "dynamicDepthBias": true,
+        "enabled": true,
+        "fadeWidth": 0.15000000596046448,
+        "levelCount": 4,
+        "lod1Chunks": 4.0,
+        "lod2Chunks": 12.0,
+        "lod3Chunks": 24.0,
+        "persistToDisk": true,
+        "vanillaDistanceChunks": 12,
+        "vramPoolMB": 512
+    },
+    "memoryPressure": {
+        "enabled": true
+    },
+    "power": {
+        "batteryAware": true,
+        "lowBatteryPercent": 20,
+        "respectPowerSave": true,
+        "strictThermal": false,
+        "thermalAware": true
+    },
+    "prefetch": {
+        "enabled": true,
+        "lookAheadSeconds": 2.5,
+        "maxChunksPerFrame": 8
+    },
+    "prepass": {
+        "depthPrepass": true,
+        "predictiveEarlyZ": true
+    },
+    "sleep": {
+        "enabled": true,
+        "framesToSleep": 6,
+        "rotationThresholdRad": 0.009999999776482582,
+        "translationThresholdBlocks": 0.10000000149011612
+    },
+    "speculative": {
+        "bitmaskCache": true,
+        "cacheMemoryMB": 32,
+        "distanceChunks": 12
+    },
+    "textures": {
+        "astc": true,
+        "astcBlock": 6,
+        "sparseVirtualTextures": true,
+        "svtPoolMB": 32
+    },
+    "version": 1
+}
