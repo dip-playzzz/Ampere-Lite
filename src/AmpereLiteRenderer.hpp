@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 #include <atomic>
 // Top-level orchestrator. Owns every subsystem and runs the frame:
@@ -10,6 +12,7 @@
 #include "AdaptiveQualityManager.hpp"
 #include "BitmaskOccupancyCache.hpp"
 #include "Config.hpp"
+#include "WorkGovernor.hpp"
 #include "DeviceProfile.hpp"
 #include "DepthPrepassRenderer.hpp"
 #include "DistantGeneration.hpp"
@@ -80,7 +83,7 @@ class AmpereLiteRenderer {
   SleepDetector mSleep; PredictivePrefetcher mPrefetch; BitmaskOccupancyCache mBitmask; EntityVisibilityTester mEntityTester;
   InstancedEntityRenderer mInstanced; PredictiveEarlyZHook mEarlyZ;
 
-  std::mutex mCamMutex; Mat4 mView, mProj; bool mHaveCamera = false;
+  std::mutex mCamMutex; Mat4 mView, mProj; std::atomic<bool> mHaveCamera{false};
   std::mutex mChunkMutex; std::unordered_set<uint64_t> mRealChunks;
   DeviceClass mDevice = DeviceClass::Generic;
   std::atomic<bool> mGlReleaseRequested{false}, mGlLive{false};   // mGlLive: GL resources exist and still have to be freed
@@ -88,6 +91,8 @@ class AmpereLiteRenderer {
   bool mGlReady = false, mGlTried = false, mWorldOpen = false, mBaseReady = false;
   std::atomic<uint64_t> mChunkEvents{0};   // real chunk-loaded events seen (0 = the chunk hook is not delivering)
   std::atomic<bool> mActive{false};         // true once the LOD pipeline has data and is running
+  std::atomic<bool> mMaintBusy{false}; uint64_t mLastMaintFrame = 0;   // periodic LOD-cache flush + trim (one background job at a time)
+  WorkGovernor mGov; float mSelfCap = 1.f;   // keeps the mod's own CPU time under general.workBudgetMs
   double mLastObserveMs = 0; double mWorkMsEma = 0; uint64_t mIdleFrames = 0; bool mIdleLogged = false;
   uint64_t mFrame = 0; double mLastSwapMs = 0; uint64_t mLastWorldTry = 0;
   Vec3 mLastCamPos; Mat4 mLastViewProjRel; int mLastW = 0, mLastH = 0;

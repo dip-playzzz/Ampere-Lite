@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // Table that maps every Mod Menu entry to a field of AmpereLiteConfig. One menu module per optimisation family.
 #include <functional>
@@ -5,6 +7,7 @@
 #include <vector>
 #include <cstdlib>
 #include "Config.hpp"
+#include "Presets.hpp"
 
 namespace fl::menu {
 
@@ -63,11 +66,20 @@ inline const std::vector<ModuleDef>& modules() {
   return m;
 }
 
+// Selecting a preset (1..3) applies a group of tuning values once; 0 = custom leaves everything as the user set it.
+inline Binding presetBinding() {
+  return {"amperelite.general", "preset", "Preset (0 custom, 1 battery, 2 balanced, 3 smooth)", Kind::SliderInt, "0", "3",
+          [](const AmpereLiteConfig& c) { return std::to_string(c.general.preset); },
+          [](AmpereLiteConfig& c, const std::string& v) { int p = std::clamp(parseInt(v, c.general.preset), 0, 3); if (p != c.general.preset) { c.general.preset = p; applyPreset(c, p); } }};
+}
+
 inline const std::vector<Binding>& bindings() {
   static const std::vector<Binding> b = {
     B("amperelite.general", "debugOverlay", "Debug stats in log", &AmpereLiteConfig::general, &GeneralConfig::debugOverlay),
     B("amperelite.general", "verboseLog", "Verbose log", &AmpereLiteConfig::general, &GeneralConfig::verboseLog),
-    B("amperelite.general", "deviceProfile", "Auto device profile (Mali caps)", &AmpereLiteConfig::general, &GeneralConfig::deviceProfile),
+    B("amperelite.general", "deviceProfile", "Auto device profile (Mali / PowerVR caps)", &AmpereLiteConfig::general, &GeneralConfig::deviceProfile),
+    presetBinding(),
+    B("amperelite.general", "workBudgetMs", "Own CPU budget (ms, 0 = off)", &AmpereLiteConfig::general, &GeneralConfig::workBudgetMs, 0.f, 10.f),
 
     B("amperelite.lod", "distanceChunks", "LOD distance (chunks)", &AmpereLiteConfig::lod, &LodConfig::distanceChunks, 8, 160),
     B("amperelite.lod", "vanillaDistanceChunks", "Vanilla render distance (chunks)", &AmpereLiteConfig::lod, &LodConfig::vanillaDistanceChunks, 2, 64),
@@ -106,6 +118,7 @@ inline const std::vector<Binding>& bindings() {
     B("amperelite.speculative", "distanceChunks", "Speculative distance (chunks)", &AmpereLiteConfig::speculative, &SpeculativeConfig::distanceChunks, 2, 48),
     B("amperelite.speculative", "cacheMemoryMB", "Cache memory (MB)", &AmpereLiteConfig::speculative, &SpeculativeConfig::cacheMemoryMB, 4, 256),
 
+    B("amperelite.adaptive", "targetFps", "Target FPS (0 = use ms below)", &AmpereLiteConfig::adaptive, &AdaptiveConfig::targetFps, 0, 240),
     B("amperelite.adaptive", "targetFrameMs", "Target frame time (ms)", &AmpereLiteConfig::adaptive, &AdaptiveConfig::targetFrameMs, 8.f, 50.f),
     B("amperelite.adaptive", "windowFrames", "Window (frames)", &AmpereLiteConfig::adaptive, &AdaptiveConfig::windowFrames, 20, 300),
     B("amperelite.adaptive", "dynamicResolution", "Dynamic resolution", &AmpereLiteConfig::adaptive, &AdaptiveConfig::dynamicResolution),

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // Tiny JNI helpers shared by the power and memory monitors (no Java classes of our own are required:
 // everything goes through public framework APIs found by reflection-free JNI lookups).

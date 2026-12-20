@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #include "GameBridge.hpp"
 #include <EGL/egl.h>
 #include <dlfcn.h>
@@ -165,7 +167,7 @@ uintptr_t hkChunk(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintpt
 }
 
 // DynamicResolutionController::update: let the game compute its scale, then lower it to AmpereLite's adaptive scale (never raise it).
-// Layout (RenderScale, 1.26.52; re-checked by disassembly on 26.70): obj+0x10 (u8)==1 -> double at obj+0x90, else double at obj+0x00. Out-of-range values are left alone.
+// Layout (RenderScale, 1.26.52; re-checked by disassembly on 26.70, structure re-checked on 26.71 with tools/check_game_update.py): obj+0x10 (u8)==1 -> double at obj+0x90, else double at obj+0x00. Out-of-range values are left alone.
 void hkDrc(void* self, double a, double b) {
   oDrc(self, a, b);
   if (!self || !gDrcOn.load(std::memory_order_relaxed)) return;

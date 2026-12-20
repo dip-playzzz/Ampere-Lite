@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // Software sparse virtual texture for the distant-terrain colour map. The virtual space is the whole world
 // (1 texel = 4x4 blocks); only tiles covering LOD chunks that are on screen are resident in a fixed ASTC

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // Minimal runtime-resolved OpenGL ES 3.1 API table. Nothing is linked: every entry is looked up through
 // eglGetProcAddress / dlsym at runtime so the mod loads even if a function is missing (feature then disabled).
@@ -6,6 +8,7 @@
 #include <string>
 #include <vector>
 #include "Common.hpp"
+#include "GpuInfo.hpp"
 
 #define FL_GL_FUNCS(X) \
   X(glCreateShader) X(glShaderSource) X(glCompileShader) X(glGetShaderiv) X(glGetShaderInfoLog) X(glDeleteShader) \
@@ -21,7 +24,7 @@
   X(glGetFramebufferAttachmentParameteriv) X(glInvalidateFramebuffer) \
   X(glEnable) X(glDisable) X(glDepthFunc) X(glDepthMask) X(glColorMask) X(glPolygonOffset) X(glViewport) X(glCullFace) X(glFrontFace) \
   X(glGetIntegerv) X(glGetError) X(glGetString) X(glGetStringi) X(glGenQueries) X(glBeginQuery) X(glEndQuery) X(glGetQueryObjectuiv) X(glDeleteQueries) \
-  X(glClear) X(glClearDepthf) X(glFlush) X(glIsEnabled) X(glBlendFunc) X(glGetBooleanv) X(glGetFloatv)
+  X(glClear) X(glClearDepthf) X(glFlush) X(glIsEnabled) X(glBlendFunc) X(glGetBooleanv) X(glGetFloatv) X(glGetIntegeri_v) X(glBindSampler)
 
 namespace fl::gl {
 
@@ -37,6 +40,9 @@ struct Api {
   bool hasMultiDrawIndirect = false; // GL_EXT_multi_draw_indirect
   bool hasConservativeQuery = false;
   std::string renderer;              // GL_RENDERER string, e.g. "Mali-G57 MC2"
+  std::string vendor;                // GL_VENDOR string
+  GpuInfo gpu;                       // parsed from renderer + vendor (see GpuInfo.hpp)
+  bool hasPVRTC = false;
   bool isMali = false;
   int maliModel = 0;                 // 57 for Mali-G57, 0 when unknown / not Mali
 };
@@ -62,14 +68,22 @@ struct Buffer {
   void destroy();
   ~Buffer() { destroy(); }
 };
-// Stack of GL state we touch; restores whatever the game had bound/enabled.
+// Saves every piece of GL state the mod changes and restores it exactly (the game's renderer caches GL state, so any leak shows as glitches).
+// neutralizeDrawState() additionally clears state the GAME may have left enabled at the end of its scene (blend, scissor, stencil, ...),
+// which would otherwise blend, clip or stencil-reject the mod's own LOD geometry.
 struct StateGuard {
   StateGuard(); ~StateGuard();
+  StateGuard(const StateGuard&) = delete; StateGuard& operator=(const StateGuard&) = delete;
+  static void neutralizeDrawState();
  private:
   static constexpr int kUnits = 6;     // texture units the mod touches (0 = HZB build, 4 = SVT atlas, 5 = HZB pyramid)
-  GLint prog = 0, vao = 0, arrayBuf = 0, elemBuf = 0, fbo = 0, tex2d = 0, activeTex = 0, vp[4] = {}, unitTex[kUnits] = {}, cullMode = GL_BACK, frontFace = GL_CCW;
-  bool saved = false;                  // false when the GL table was not loaded yet: the destructor then restores nothing
-  GLboolean depthTest = 0, cull = 0, blend = 0, depthMask = 1, colorMask[4] = {1, 1, 1, 1}, scissor = 0, poly = 0;
+  static constexpr int kSsbo = 4;      // shader-storage binding points used by the culling compute passes (0..3)
+  static constexpr int kImages = 2;    // image units used by the HZB build (0..1)
+  struct Img { GLint name = 0, level = 0, layered = 0, layer = 0, access = GL_READ_ONLY, format = GL_R32F; };
+  GLint prog = 0, vao = 0, arrayBuf = 0, elemBuf = 0, drawFbo = 0, readFbo = 0, tex2d = 0, activeTex = 0, vp[4] = {}, unitTex[kUnits] = {}, unitSampler[kUnits] = {}, cullMode = GL_BACK, frontFace = GL_CCW;
+  GLint drawIndirect = 0, ssboGeneric = 0, ssbo[kSsbo] = {}; Img img[kImages];
+  bool saved = false, savedCompute = false, savedSamplers = false;   // false when the GL table was not loaded yet: the destructor then restores nothing
+  GLboolean depthTest = 0, cull = 0, blend = 0, depthMask = 1, colorMask[4] = {1, 1, 1, 1}, scissor = 0, poly = 0, stencil = 0, a2c = 0;
   GLint depthFunc = GL_LESS;
 };
 

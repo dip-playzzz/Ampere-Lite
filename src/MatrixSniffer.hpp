@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // Signature-free camera discovery. The renderer must upload its projection and view matrices to the GPU, so we recognise them
 // by STRUCTURE (perspective-projection pattern, rigid-transform pattern) in glUniformMatrix4fv / UBO uploads, or inside the

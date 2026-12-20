@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // Entity visibility with partial-visibility estimation: frustum + distance + occlusion (HZB pyramid when a CPU
 // copy exists, GPU query ring verdict otherwise) and a coverage fraction from a 3x3x3 sample grid.

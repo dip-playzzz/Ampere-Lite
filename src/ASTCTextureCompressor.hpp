@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // ASTC LDR encoder for LOD textures. LOD ground colour is piecewise-constant by construction, so each
 // block is written as an ASTC "void-extent" block holding the block's mean colour (valid ASTC, bit-exact

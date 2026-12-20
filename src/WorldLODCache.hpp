@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // Per-world persistent LOD cache: <world>/amperelite_lod/r.<rx>.<rz>.fllod (32x32 columns per region),
 // each column independently LZ4-HC compressed so reopening a world never regenerates anything.

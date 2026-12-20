@@ -1,13 +1,78 @@
-# Ampere Lite 1.2.3 — LeviLauncher native mod (arm64-v8a)
+# Ampere Lite 1.4.1 — LeviLauncher native mod (arm64-v8a)
 
 Ampere Lite (a fork of Fluidium) is a `preload-native` mod for LeviLauncher/Preloader: aggressive culling plus
 Distant-Horizons-style LOD for mobile TBDR GPUs. One Mod Menu module per optimisation family; everything is also in `config/config.json`.
 
 > Not to be confused with **Ampere**, the separate closed-source rendering engine (`libampere.so`). This mod uses the `amperelite.*` ids and `libamperelite.so` so the two never clash.
 
+## Releasing (LeviMC Resources)
+Follows the LeviMC Android publishing tutorial. `lip.toml` describes the listing; CI builds `AmpereLite.mcmod` (the catalog file, same name on every release)
+and `AmpereLite-<version>.levipack` (manual import, identical contents) and attaches both to the GitHub Release.
+1. `python3 tools/bump_version.py X.Y.Z` (updates `package/manifest.json`, `lip.toml` and the tag-pinned logo URL), commit, push.
+2. Publish a release with tag `vX.Y.Z` (target = the branch with these files). CI fails early if the tag, `lip.toml` and the manifest disagree
+   (`tools/verify_release.py meta`), and checks the archive layout, the ARM64 ELF and the file name after packaging (`tools/verify_release.py package`).
+3. First release only: add `dip-playzzz/Ampere-Lite` to `content/mods/repos.txt` in LiteLDev/liteldev.github.io with a pull request. Later releases need no PR.
+`LICENSE` (GPL-3.0) and `NOTICE.md` must be present; the release build also refuses to publish while `NOTICE.md` still carries the "MAINTAINER ACTION REQUIRED" marker (see License).
+
+## License
+Ampere Lite is licensed under the **GNU General Public License v3.0 only** (`GPL-3.0-only`): see `LICENSE`. Copyright, provenance and third-party components are listed in `NOTICE.md`.
+Source files carry an SPDX header (`tools/add_spdx.py` adds it, `--check` verifies it). Contributions are accepted under the same licence.
+Ampere Lite began as a fork of Fluidium 1.0.1 by Craftandoof, which was published without a licence; `NOTICE.md` has a marker that must be resolved (Craftandoof's permission recorded) before a release can be published.
+
 ## Credits
 - **dip-playzzz**: AmpereLite 1.1.0 (rename, Minecraft 1.26.66 update, Dimensity 6300 / Mali profile, repo and CI)
 - **Craftandoof**: original creator of Fluidium
+
+## 1.4.1: PowerVR support, and a scene-end bug in the Mali profile
+- **PowerVR device profiles.** `GpuInfo.hpp` identifies the GPU from `GL_RENDERER` / `GL_VENDOR` (pure string logic, unit-tested). Classes: `powervr-low` (Rogue Series 5-9: GE8320, GE8322, GM9446, GX6250, G6430 ...),
+  `powervr-mid` (B-Series BXE / BXM, or a PowerVR whose family could not be read). BXS, C-Series (CXT) and D-Series (DXT) are strong GPUs and get no caps, like Adreno and newer Mali.
+  Caps are clamp-only (they never raise a value you lowered). They switch off the depth copy (HZB), occlusion queries, depth prepass and compute meshlet culling, shrink the memory pools and LOD range, and (powervr-low) use the strict thermal curve and a 1.5 ms own-CPU budget.
+  The PowerVR numbers are starting points, not measurements: no PowerVR device has run this build.
+- **GPU report line.** At start-up the log gets one `GPU report: ...` line: GL version, vendor, renderer, detected GPU and model, compute / ASTC / PVRTC / sparse / multi-draw support and the compute limits. Paste it when a GPU needs support.
+- **Bug fixed (affected the Mali profile since 1.1.2).** The scene-end pass (LOD, HZB, culling, prepass) is triggered by the early-Z hook, which was enabled only by `prepass.predictiveEarlyZ || culling.hzb`.
+  The Mali profile switched off both, so on Mali the scene-end pass never ran: LOD stayed dead even with Distant Generation on. The trigger is now on whenever LOD is enabled (`sceneEndDetectionWanted`), the profiles no longer touch `predictiveEarlyZ`, and a regression test covers every profile.
+  If you noticed a big FPS gain on Mali from 1.1.2 on, part of it may have come from this pass being silently off; with the fix it runs again whenever it has LOD data (Distant Generation, or chunk events), still gated off when idle.
+- Menu label is now "Auto device profile (Mali / PowerVR caps)".
+
+## 1.3.2: new logo
+Minimal monochrome mark: a solid bolt (the ampere) inside a thin outline ring (the "Lite" version). `package/icon.png` is the icon the launcher shows (256x256);
+`assets/icon.png` (256x256) is the website / catalog logo and `assets/icon.svg` is the editable source (white on #0d0d0d, no gradients).
+
+## 1.3.1: Minecraft 1.26.71
+- Targets 1.26.71.01_RC0. The default resolution-hook pattern needed **no change**: it matches exactly once on 26.66, 26.70 and 26.71 (`0x11931088`, `0x11816800`, `0x1183cab4`),
+  and the function that follows it keeps the layout `hkDrc` reads (u8 at obj+0x10, scale doubles at obj+0x90 / obj+0x00) at identical instruction positions.
+  Static analysis only; not run on a device.
+- New `tools/check_game_update.py <libminecraftpe.so> ...`: one command that prints the game version, the pattern match count and the structure check, with a PASS / CHECK / FAIL verdict.
+  Run it on every new game build before changing anything.
+- Still not found for any build: the camera and chunk-load signatures (the mod falls back to matrix sniffing).
+
+## 1.3.0: review fixes and new features
+Full code review of 1.2.3 (hook layer, renderer, GL glue, JNI monitors, cache, sniffer). The host suite grew from 608 to 754 checks and still runs
+under AddressSanitizer + UBSan. The GL / hook / `Main.cpp` changes cannot be exercised on a host; they were syntax-checked and need a device run.
+
+**Bugs fixed**
+- **LOD disk cache was only written when the world closed, and its memory budget was never enforced.** `flush()` was called only from `close()` and `trim()` was never
+  called. A phone usually kills a backgrounded game instead of closing it, so a whole session of LOD data was lost, and RAM grew without bound.
+  Now one lowest-priority background job flushes dirty regions and trims clean ones over budget every ~15 s (new test).
+- **The game's leftover GL state affected the mod's own drawing.** Blend, scissor, stencil, polygon offset and alpha-to-coverage were never cleared before the LOD passes,
+  so LOD terrain could be blended, clipped or stencil-rejected. `StateGuard::neutralizeDrawState()` clears them (and unbinds sampler objects on the mod's texture units).
+- **`StateGuard` did not restore everything the mod touches:** the READ framebuffer binding (it was reset to the draw one), sampler bindings, shader-storage buffer
+  bindings 0-3, image units 0-1, the indirect-draw buffer, stencil test and alpha-to-coverage. All saved and restored now.
+- **Menu callback vs `disable()` race:** the renderer was a `unique_ptr` that `disable()` destroyed while a Mod Menu callback could still be using it. Now shared and mutex-guarded.
+- **Starting disabled and enabling at runtime never installed the hooks** until a restart. `commit()` now installs them (idempotent).
+- **Matrix sniffer cost:** every 4-byte step of a buffer upload copied 64 bytes before the cheap rejection test (up to ~1 MB of memcpy per 64 KB upload on the render thread). The test now reads three floats in place; results are identical (new equivalence test).
+- `mHaveCamera` was a plain bool shared between the game thread (camera hook) and the render thread: now atomic.
+- World folder detection could throw out of `directory_iterator` on an I/O or permission error: now caught.
+
+**New features**
+- **Presets** (`general.preset`, Mod Menu slider 0-3): 1 battery saver (30 fps target, shorter LOD, no prepass/queries, Distant Generation off), 2 balanced (60 fps), 3 smooth (90 fps).
+  Selecting one sets a group of tuning values once; on/off switches, hooks and paths are never touched, and you can fine-tune afterwards. 0 = custom (no change).
+- **Target FPS** (`adaptive.targetFps`): set 30 / 45 / 60 / 90 instead of a frame time in ms (0 keeps `targetFrameMs`). The resolution scaler aims at this.
+- **Own CPU budget** (`general.workBudgetMs`, default 2.5 ms, 0 = off): if the mod's scene-end pass keeps costing more than the budget for ~1.5 s, it lowers its own LOD /
+  entity / cache work (never the game's render resolution) and raises it again slowly. Logged as "work budget ...".
+
+Not changed / still open: camera and chunk-load signatures (no camera hook; matrix sniffing is used), `hkChunk` reads game memory without a safe-read (only active if
+chunk offsets are configured), and none of the above has been run on a device.
 
 ## 1.2.3: Minecraft 26.70
 - **Targets 1.26.70.** The `DynamicResolutionController::update` signature was scanned against `libminecraftpe` 26.70 (arm64-v8a): it matches

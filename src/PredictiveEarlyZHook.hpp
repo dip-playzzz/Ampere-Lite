@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // GL-level observer used by the hook layer. It tracks which framebuffer carries the 3D scene, PREDICTS it for
 // the next frame from the previous one (largest depth-attached FBO) and tells the renderer exactly when the

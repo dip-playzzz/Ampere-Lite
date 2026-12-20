@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // Speculative bitmask cache for REAL chunks only (independent from the LOD cache). Each 16^3 section stores
 //  - a 64-bit coarse opaque mask (4x4x4 cells of 4^3 blocks, bit set = fully opaque),

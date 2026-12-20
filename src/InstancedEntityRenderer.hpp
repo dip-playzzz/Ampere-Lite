@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // Instanced entity batches: same mesh + a buffer of transforms = ONE draw call for N entities.
 // Complex meshes (>= 2 meshlets) are drawn cluster-by-cluster after meshlet culling instead.

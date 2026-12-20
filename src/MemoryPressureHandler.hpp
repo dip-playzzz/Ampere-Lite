@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // OPTIONAL (config.memoryPressure.enabled, default on). Reacts to Android's trim-memory levels:
 // at TRIM_MEMORY_RUNNING_LOW (10) or above it halves the VRAM pool (512 -> 256 MB), evicts more

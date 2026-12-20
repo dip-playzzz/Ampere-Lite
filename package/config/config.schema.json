@@ -8,6 +8,7 @@
                 "minEntityScale": 0.5,
                 "minLodScale": 0.4000000059604645,
                 "minResolutionScale": 0.6000000238418579,
+                "targetFps": 0,
                 "targetFrameMs": 16.600000381469727,
                 "windowFrames": 90
             },
@@ -32,6 +33,10 @@
                 "minResolutionScale": {
                     "default": 0.6000000238418579,
                     "type": "number"
+                },
+                "targetFps": {
+                    "default": 0,
+                    "type": "integer"
                 },
                 "targetFrameMs": {
                     "default": 16.600000381469727,
@@ -273,9 +278,11 @@
         "general": {
             "default": {
                 "debugOverlay": false,
+                "deviceProfile": true,
                 "enabled": true,
+                "preset": 0,
                 "verboseLog": false,
-                "deviceProfile": true
+                "workBudgetMs": 2.5
             },
             "description": "Master switch and diagnostics.",
             "properties": {
@@ -283,17 +290,25 @@
                     "default": false,
                     "type": "boolean"
                 },
+                "deviceProfile": {
+                    "default": true,
+                    "type": "boolean"
+                },
                 "enabled": {
                     "default": true,
                     "type": "boolean"
+                },
+                "preset": {
+                    "default": 0,
+                    "type": "integer"
                 },
                 "verboseLog": {
                     "default": false,
                     "type": "boolean"
                 },
-                "deviceProfile": {
-                    "default": true,
-                    "type": "boolean"
+                "workBudgetMs": {
+                    "default": 2.5,
+                    "type": "number"
                 }
             },
             "title": "General",
@@ -387,8 +402,8 @@
                 "batteryAware": true,
                 "lowBatteryPercent": 20,
                 "respectPowerSave": true,
-                "thermalAware": true,
-                "strictThermal": false
+                "strictThermal": false,
+                "thermalAware": true
             },
             "description": "React to thermal status, power-save mode and battery level.",
             "properties": {
@@ -404,12 +419,12 @@
                     "default": true,
                     "type": "boolean"
                 },
-                "thermalAware": {
-                    "default": true,
-                    "type": "boolean"
-                },
                 "strictThermal": {
                     "default": false,
+                    "type": "boolean"
+                },
+                "thermalAware": {
+                    "default": true,
                     "type": "boolean"
                 }
             },

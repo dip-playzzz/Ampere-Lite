@@ -2,8 +2,8 @@
   "type": "preload-native",
   "name": "Ampere Lite",
   "author": "dip-playzzz & Craftandoof (original creator)",
-  "description": "Aggressive culling (HZB, GPU-driven indirect draws, depth prepass, temporal reuse), Distant-Horizons-style LOD and adaptive quality for TBDR mobile GPUs. Includes a Mali-G57 / Dimensity 6300 profile.",
-  "version": "1.2.4",
+  "description": "Aggressive culling (HZB, GPU-driven indirect draws, depth prepass, temporal reuse), Distant-Horizons-style LOD and adaptive quality for TBDR mobile GPUs. Includes device profiles for Mali (Dimensity 6300 class) and PowerVR GPUs.",
+  "version": "1.4.1",
   "entry": "libamperelite.so",
   "icon": "icon.png",
   "minecraft_versions": [],
@@ -49,7 +49,7 @@
         "config": "general.deviceProfile",
         "menuModule": "amperelite.general",
         "default": true,
-        "description": "Detects the GPU from GL_RENDERER and caps memory pools, LOD range, compute culling and thermal limits for Mali-G57-class GPUs (Dimensity 6300). Caps only lower values, never raise them."
+        "description": "Detects the GPU from GL_RENDERER / GL_VENDOR and caps memory pools, LOD range, culling work and thermal limits for Mali-G52/G57/G68-class and PowerVR GPUs (e.g. Dimensity 6300, Helio GE8320). Caps only lower values, never raise them. Stronger GPUs are left untouched."
       }
     },
     "menuModules": [
@@ -67,9 +67,11 @@
       "amperelite.textures",
       "amperelite.memory"
     ],
-    "targetGameVersion": "1.26.70",
+    "targetGameVersion": "1.26.71",
     "deviceProfiles": [
-      "mali-low"
+      "mali-low",
+      "powervr-low",
+      "powervr-mid"
     ]
   }
 }
