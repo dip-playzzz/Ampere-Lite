@@ -1,5 +1,5 @@
 {
-    "description": "Ampere Lite: aggressive culling, TBDR-friendly rendering and Distant-Horizons-style LOD. Every optimisation family is a separate section.",
+    "description": "Ampere-lite: aggressive culling, TBDR-friendly rendering and Distant-Horizons-style LOD. Every optimisation family is a separate section.",
     "properties": {
         "adaptive": {
             "default": {
@@ -564,6 +564,6 @@
             "type": "integer"
         }
     },
-    "title": "Ampere Lite",
+    "title": "Ampere-lite",
     "type": "object"
 }

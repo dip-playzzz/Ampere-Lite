@@ -49,19 +49,19 @@ template <class S> ModuleDef M(const char* id, const char* title, const char* de
 
 inline const std::vector<ModuleDef>& modules() {
   static const std::vector<ModuleDef> m = {
-    M("amperelite.general", "Ampere Lite - General", "Master switch and diagnostics.", &AmpereLiteConfig::general, &GeneralConfig::enabled),
-    M("amperelite.lod", "Ampere Lite - LOD Terrain", "Distant terrain levels, VRAM pool and disk cache.", &AmpereLiteConfig::lod, &LodConfig::enabled),
-    M("amperelite.distant", "Ampere Lite - Distant Generation", "Provisional LOD for ungenerated chunks (<= 2x vanilla distance).", &AmpereLiteConfig::distantGeneration, &DistantGenConfig::enabled),
-    M("amperelite.culling", "Ampere Lite - Culling", "Frustum, HZB, GPU-driven indirect draws, temporal reuse, occlusion queries.", &AmpereLiteConfig::culling, &CullingConfig::frustum),
-    M("amperelite.prepass", "Ampere Lite - Depth Prepass", "Two-phase depth/colour rendering, predictive Early-Z.", &AmpereLiteConfig::prepass, &PrepassConfig::depthPrepass),
-    M("amperelite.entities", "Ampere Lite - Entities", "Partial visibility, instancing, meshlet culling.", &AmpereLiteConfig::entities, &EntityConfig::visibilityTester),
-    M("amperelite.speculative", "Ampere Lite - Speculative Cache", "Bitmask occupancy cache (real chunks).", &AmpereLiteConfig::speculative, &SpeculativeConfig::bitmaskCache),
-    M("amperelite.adaptive", "Ampere Lite - Adaptive Quality", "Frame-time driven distance and resolution scaling.", &AmpereLiteConfig::adaptive, &AdaptiveConfig::enabled),
-    M("amperelite.power", "Ampere Lite - Thermal & Battery", "Reduce load before the OS throttles.", &AmpereLiteConfig::power, &PowerConfig::thermalAware),
-    M("amperelite.sleep", "Ampere Lite - Sleep Detection", "Skip culling when nothing moves.", &AmpereLiteConfig::sleep, &SleepConfig::enabled),
-    M("amperelite.prefetch", "Ampere Lite - Predictive Prefetch", "Load LODs ahead of fast movement.", &AmpereLiteConfig::prefetch, &PrefetchConfig::enabled),
-    M("amperelite.textures", "Ampere Lite - Textures", "ASTC compression and sparse virtual textures.", &AmpereLiteConfig::textures, &TextureConfig::astc),
-    M("amperelite.memory", "Ampere Lite - Memory Pressure", "React to Android onTrimMemory (optional, default on).", &AmpereLiteConfig::memoryPressure, &MemoryPressureConfig::enabled),
+    M("amperelite.general", "Ampere-lite - General", "Master switch and diagnostics.", &AmpereLiteConfig::general, &GeneralConfig::enabled),
+    M("amperelite.lod", "Ampere-lite - LOD Terrain", "Distant terrain levels, VRAM pool and disk cache.", &AmpereLiteConfig::lod, &LodConfig::enabled),
+    M("amperelite.distant", "Ampere-lite - Distant Generation", "Provisional LOD for ungenerated chunks (<= 2x vanilla distance).", &AmpereLiteConfig::distantGeneration, &DistantGenConfig::enabled),
+    M("amperelite.culling", "Ampere-lite - Culling", "Frustum, HZB, GPU-driven indirect draws, temporal reuse, occlusion queries.", &AmpereLiteConfig::culling, &CullingConfig::frustum),
+    M("amperelite.prepass", "Ampere-lite - Depth Prepass", "Two-phase depth/colour rendering, predictive Early-Z.", &AmpereLiteConfig::prepass, &PrepassConfig::depthPrepass),
+    M("amperelite.entities", "Ampere-lite - Entities", "Partial visibility, instancing, meshlet culling.", &AmpereLiteConfig::entities, &EntityConfig::visibilityTester),
+    M("amperelite.speculative", "Ampere-lite - Speculative Cache", "Bitmask occupancy cache (real chunks).", &AmpereLiteConfig::speculative, &SpeculativeConfig::bitmaskCache),
+    M("amperelite.adaptive", "Ampere-lite - Adaptive Quality", "Frame-time driven distance and resolution scaling.", &AmpereLiteConfig::adaptive, &AdaptiveConfig::enabled),
+    M("amperelite.power", "Ampere-lite - Thermal & Battery", "Reduce load before the OS throttles.", &AmpereLiteConfig::power, &PowerConfig::thermalAware),
+    M("amperelite.sleep", "Ampere-lite - Sleep Detection", "Skip culling when nothing moves.", &AmpereLiteConfig::sleep, &SleepConfig::enabled),
+    M("amperelite.prefetch", "Ampere-lite - Predictive Prefetch", "Load LODs ahead of fast movement.", &AmpereLiteConfig::prefetch, &PrefetchConfig::enabled),
+    M("amperelite.textures", "Ampere-lite - Textures", "ASTC compression and sparse virtual textures.", &AmpereLiteConfig::textures, &TextureConfig::astc),
+    M("amperelite.memory", "Ampere-lite - Memory Pressure", "React to Android onTrimMemory (optional, default on).", &AmpereLiteConfig::memoryPressure, &MemoryPressureConfig::enabled),
   };
   return m;
 }

@@ -1,6 +1,6 @@
-# Ampere Lite 1.4.1 — LeviLauncher native mod (arm64-v8a)
+# Ampere-lite 1.4.1 — LeviLauncher native mod (arm64-v8a)
 
-Ampere Lite (a fork of Fluidium) is a `preload-native` mod for LeviLauncher/Preloader: aggressive culling plus
+Ampere-lite (a fork of Fluidium) is a `preload-native` mod for LeviLauncher/Preloader: aggressive culling plus
 Distant-Horizons-style LOD for mobile TBDR GPUs. One Mod Menu module per optimisation family; everything is also in `config/config.json`.
 
 > Not to be confused with **Ampere**, the separate closed-source rendering engine (`libampere.so`). This mod uses the `amperelite.*` ids and `libamperelite.so` so the two never clash.
@@ -15,9 +15,9 @@ and `AmpereLite-<version>.levipack` (manual import, identical contents) and atta
 `LICENSE` (GPL-3.0) and `NOTICE.md` must be present; the release build also refuses to publish while `NOTICE.md` still carries the "MAINTAINER ACTION REQUIRED" marker (see License).
 
 ## License
-Ampere Lite is licensed under the **GNU General Public License v3.0 only** (`GPL-3.0-only`): see `LICENSE`. Copyright, provenance and third-party components are listed in `NOTICE.md`.
+Ampere-lite is licensed under the **GNU General Public License v3.0 only** (`GPL-3.0-only`): see `LICENSE`. Copyright, provenance and third-party components are listed in `NOTICE.md`.
 Source files carry an SPDX header (`tools/add_spdx.py` adds it, `--check` verifies it). Contributions are accepted under the same licence.
-Ampere Lite began as a fork of Fluidium 1.0.1 by Craftandoof, which was published without a licence; `NOTICE.md` has a marker that must be resolved (Craftandoof's permission recorded) before a release can be published.
+Ampere-lite began as a fork of Fluidium 1.0.1 by Craftandoof, which was published without a licence; `NOTICE.md` has a marker that must be resolved (Craftandoof's permission recorded) before a release can be published.
 
 ## Credits
 - **dip-playzzz**: AmpereLite 1.1.0 (rename, Minecraft 1.26.66 update, Dimensity 6300 / Mali profile, repo and CI)
@@ -90,7 +90,7 @@ chunk offsets are configured), and none of the above has been run on a device.
 - Camera and chunk-load signatures are still pending (see Roadmap); the GL matrix sniffer and Distant Generation remain the feeds.
 
 ## What's new in 1.1.0
-- Renamed Fluidium → Ampere Lite (`libamperelite.so`, menu ids `amperelite.*`). Old Fluidium configs are **not** picked up.
+- Renamed Fluidium → Ampere-lite (`libamperelite.so`, menu ids `amperelite.*`). Old Fluidium configs are **not** picked up.
 - **Minecraft 1.26.66**: the `DynamicResolutionController::update` signature (from RenderScale-Bedrock, made on 1.26.52) matches
   `libminecraftpe.so` 1.26.66.01_RC0 **exactly once** (file offset `0x11931088`), found by a byte scan. Camera and chunk-load signatures
   are still **not** found (see below).

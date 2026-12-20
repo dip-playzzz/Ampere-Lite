@@ -182,7 +182,7 @@ void AmpereLiteRenderer::onSceneEnd(GLuint fbo, int w, int h) {
     mActive = false;
     if (!mIdleLogged && ++mIdleFrames == 600) {
       mIdleLogged = true;
-      FL_LOGI("idle: no LOD data (chunk events=0, Distant Generation off). Ampere Lite is doing no GPU work. Turn on Distant Generation to draw terrain beyond the render distance.");
+      FL_LOGI("idle: no LOD data (chunk events=0, Distant Generation off). Ampere-lite is doing no GPU work. Turn on Distant Generation to draw terrain beyond the render distance.");
     }
     return;
   }

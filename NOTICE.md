@@ -1,13 +1,13 @@
 # Notice
 
-**Ampere Lite** — Copyright (C) 2026 dip-playzzz and contributors.
+**Ampere-lite** — Copyright (C) 2026 dip-playzzz and contributors.
 
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License,
 version 3 only (SPDX: `GPL-3.0-only`), as published by the Free Software Foundation. It is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the file `LICENSE`.
 
 ## Provenance
-Ampere Lite began as a fork of **Fluidium 1.0.1** by **Craftandoof**. Fluidium was published without a licence file.
+Ampere-lite began as a fork of **Fluidium 1.0.1** by **Craftandoof**. Fluidium was published without a licence file.
 
 > **[MAINTAINER ACTION REQUIRED]** Record here Craftandoof's written permission to distribute the Fluidium-derived parts under GPL-3.0-only
 > (who agreed, when, and where it can be checked), then delete this whole block. `tools/verify_release.py` makes the release build fail while this marker is present.

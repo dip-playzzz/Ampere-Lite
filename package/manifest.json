@@ -1,6 +1,6 @@
 {
   "type": "preload-native",
-  "name": "Ampere Lite",
+  "name": "Ampere-lite",
   "author": "dip-playzzz & Craftandoof (original creator)",
   "description": "Aggressive culling (HZB, GPU-driven indirect draws, depth prepass, temporal reuse), Distant-Horizons-style LOD and adaptive quality for TBDR mobile GPUs. Includes device profiles for Mali (Dimensity 6300 class) and PowerVR GPUs.",
   "version": "1.4.1",

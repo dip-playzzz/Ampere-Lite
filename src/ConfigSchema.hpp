@@ -7,9 +7,9 @@
 
 namespace pl::config {
 template <> struct Schema<fl::AmpereLiteConfig> {
-  static constexpr std::string_view title = "Ampere Lite";
+  static constexpr std::string_view title = "Ampere-lite";
   static constexpr std::string_view description =
-      "Ampere Lite: aggressive culling, TBDR-friendly rendering and Distant-Horizons-style LOD. Every optimisation family is a separate section.";
+      "Ampere-lite: aggressive culling, TBDR-friendly rendering and Distant-Horizons-style LOD. Every optimisation family is a separate section.";
   static constexpr FieldSchema field(std::string_view name) {
     if (name == "version") return {"Version", "Config schema version managed by the mod.", std::nullopt, std::nullopt, true};
     if (name == "general") return {"General", "Master switch and diagnostics.", std::nullopt, std::nullopt, false};
