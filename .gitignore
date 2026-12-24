@@ -1,8 +1,0 @@
-build/
-build-ndk/
-dist/
-*.so
-*.levipack
-.DS_Store
-__pycache__/
-*.pyc
