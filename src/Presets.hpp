@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // One-tap quality presets. A preset only sets a group of tuning values; it never touches on/off switches of modules, hooks, paths or
 // signatures (except that the battery saver turns Distant Generation off). Values are chosen inside the ranges Main.cpp normalises.

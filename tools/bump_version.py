@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 """python3 tools/bump_version.py 1.3.3  - sets the version in package/manifest.json, lip.toml and the tag-pinned logo URL in lip.toml."""
 import json, os, re, sys
 if len(sys.argv) != 2 or not re.fullmatch(r'\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?', sys.argv[1]): sys.exit(__doc__)

@@ -1,0 +1,210 @@
+--- a/src/EntityVisibilityTester.hpp
++++ b/src/EntityVisibilityTester.hpp
+@@ -13,13 +13,32 @@
+ class EntityVisibilityTester {
+  public:
+   enum class Verdict { Hidden, Partial, Visible };
+-  struct Result { Verdict verdict = Verdict::Visible; float visibleFraction = 1.f; bool outOfRange = false; };
++  struct Result {
++    Verdict verdict = Verdict::Visible;
++    float visibleFraction = 1.f;
++    bool outOfRange = false;
++    bool behindCamera = false;       // rejected by the conservative actor-plane test
++    bool playerProtected = false;    // a validated classifier kept this actor visible
++    bool failOpen = false;           // actor data/classifier was unavailable; no culling was applied
++  };
+   struct Context {
+     Frustum frustum; Mat4 viewProj; Vec3 camPos;
+     const HZBOcclusionCuller::Pyramid* pyramid = nullptr;       // optional CPU depth pyramid
+     std::function<int(uint32_t group)> queryVerdict;            // optional: -1 unknown, 0 hidden, 1 visible (GPU query ring)
+     std::function<bool(int cx, int cz)> isRealChunkLoaded;      // entities in LOD-only chunks are never drawn
+     float distanceScale = 1.f;
++
++    // Optional LeviBoost-style actor pre-cull. The ordinary entity path does
++    // not inspect game memory and leaves all of these fields at their defaults.
++    // `actor` is only an opaque handle passed to `isPlayer`; this class never
++    // resolves a native function or reads actor/camera structure offsets.
++    const void* actor = nullptr;
++    Vec3 forward{};                    // world-space camera forward direction
++    bool hasForward = false;
++    bool cullBehind = false;           // cull only when the whole AABB is behind the camera plane
++    bool protectPlayers = false;       // requires an explicitly validated classifier; otherwise fail open
++    bool playerClassifierValidated = false; // exact-build identity + ABI validation, not mere callback presence
++    std::function<bool(const void*)> isPlayer;
+   };
+   void configure(const EntityConfig& c) { mCfg = c; }
+   Result test(const AABB& box, const Context& ctx, uint32_t queryGroup = 0) const;
+--- a/src/EntityVisibilityTester.cpp
++++ b/src/EntityVisibilityTester.cpp
+@@ -3,6 +3,32 @@
+ #include "EntityVisibilityTester.hpp"
+ 
+ namespace fl {
++namespace {
++
++bool finiteVec3(const Vec3& v) {
++  return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
++}
++
++bool validBox(const AABB& b) {
++  if (!finiteVec3(b.mn) || !finiteVec3(b.mx) || b.mn.x > b.mx.x || b.mn.y > b.mx.y || b.mn.z > b.mx.z) return false;
++  const Vec3 center = b.center(), extent = b.extent();
++  // Keep the later chunk-index conversion and bounding-sphere math in a
++  // representable range; invalid/overflowed actor data must fail open.
++  return finiteVec3(center) && finiteVec3(extent) && std::fabs(center.x) <= 3.2e7f &&
++         std::fabs(center.y) <= 1.0e6f && std::fabs(center.z) <= 3.2e7f;
++}
++
++EntityVisibilityTester::Result failOpen(EntityVisibilityTester::Result r) {
++  r.verdict = EntityVisibilityTester::Verdict::Visible;
++  r.visibleFraction = 1.f;
++  r.outOfRange = false;
++  r.behindCamera = false;
++  r.playerProtected = false;
++  r.failOpen = true;
++  return r;
++}
++
++}  // namespace
+ 
+ float EntityVisibilityTester::coverage(const AABB& b, const Mat4& vp, const HZBOcclusionCuller::Pyramid& p) {
+   int visible = 0, total = 0;
+@@ -22,12 +48,47 @@
+ 
+ EntityVisibilityTester::Result EntityVisibilityTester::test(const AABB& box, const Context& c, uint32_t group) const {
+   Result r;
++  const bool actorPolicy = c.actor != nullptr || c.cullBehind || c.protectPlayers;
++
++  // A bad actor handle or coordinate must never turn into a blind cull. The
++  // legacy path is unchanged unless one of the new opt-in fields is in use.
++  if (actorPolicy && (!validBox(box) || !finiteVec3(c.camPos) || !std::isfinite(c.distanceScale))) return failOpen(r);
++
++  if (c.protectPlayers) {
++    // Presence of a callback alone is not validation. Require both the exact-
++    // build validation flag and a callable classifier, and fail open if either
++    // is missing or the classifier throws a C++ exception.
++    if (!c.actor || !c.isPlayer || !c.playerClassifierValidated) return failOpen(r);
++    bool isPlayer = false;
++    try { isPlayer = c.isPlayer(c.actor); }
++    catch (...) { return failOpen(r); }
++    if (isPlayer) { r.playerProtected = true; return r; }
++  }
++
+   if (mCfg.skipEntitiesInLod && c.isRealChunkLoaded) {                         // spec: no entities in LOD chunks
+     int cx = floorDiv(int(std::floor(box.center().x)), 16), cz = floorDiv(int(std::floor(box.center().z)), 16);
+     if (!c.isRealChunkLoaded(cx, cz)) { r.verdict = Verdict::Hidden; r.visibleFraction = 0; return r; }
+   }
+   float maxD = mCfg.distanceBlocks * std::max(0.1f, c.distanceScale);
+-  if (box.distSq(c.camPos) > maxD * maxD) { r.verdict = Verdict::Hidden; r.visibleFraction = 0; r.outOfRange = true; return r; }
++  float distanceSq = box.distSq(c.camPos);
++  if (actorPolicy && (!std::isfinite(maxD) || maxD < 0.f || !std::isfinite(distanceSq))) return failOpen(r);
++  if (distanceSq > maxD * maxD) { r.verdict = Verdict::Hidden; r.visibleFraction = 0; r.outOfRange = true; return r; }
++
++  // LeviBoost-style backface culling is deliberately conservative: use the
++  // AABB's bounding-sphere radius and reject only when every point is behind
++  // the camera plane. A box straddling the plane is kept for the normal
++  // frustum/HZB/query tests (or kept outright in distance-only mode).
++  if (c.cullBehind && c.hasForward) {
++    float forwardLengthSq = c.forward.dot(c.forward);
++    if (std::isfinite(forwardLengthSq) && forwardLengthSq > 1e-12f) {
++      Vec3 forward = c.forward * (1.f / std::sqrt(forwardLengthSq));
++      float radius = box.extent().length();
++      float dot = (box.center() - c.camPos).dot(forward);
++      if (std::isfinite(radius) && std::isfinite(dot) && dot < -radius) {
++        r.verdict = Verdict::Hidden; r.visibleFraction = 0; r.behindCamera = true; return r;
++      }
++    }
++  }
+   if (!mCfg.visibilityTester) return r;
+   if (!c.frustum.intersects(box)) { r.verdict = Verdict::Hidden; r.visibleFraction = 0; return r; }
+   if (c.pyramid && c.pyramid->levels > 0) {
+--- a/tests/host_tests.cpp
++++ b/tests/host_tests.cpp
+@@ -30,6 +30,7 @@
+ #include "../src/Presets.hpp"
+ #include "../src/WorkGovernor.hpp"
+ #include <random>
++#include <limits>
+ 
+ static int fails = 0, checks = 0;
+ #define CHECK(c) do { ++checks; if (!(c)) { ++fails; std::printf("  FAIL %s:%d  %s\n", __FILE__, __LINE__, #c); } } while (0)
+@@ -257,6 +258,14 @@
+   std::vector<float> cube(8 * 8, 0.f); std::vector<uint32_t> ci = {0, 1, 2, 0, 2, 3}; uint32_t mesh = ir.registerMesh(cube.data(), 8, ci.data(), ci.size(), {{0, 0, 0}, {1, 1, 1}});
+   ctx.pyramid = nullptr; ir.begin(); int accepted = 0; for (int i = 0; i < 100; ++i) { Mat4 m = Mat4::identity(); m.at(0, 3) = float(i % 10) - 5; m.at(2, 3) = -20; accepted += ir.submit(mesh, m, 0xFFFFFFFF, ctx); }
+   CHECK(accepted == 100); CHECK(ir.drawCallsFor(mesh) == 1);                                                               // 100 entities -> 1 draw call
++  // The same tester is used by instanced submission when a caller supplies an
++  // opaque actor handle and an explicitly enabled conservative camera test.
++  EntityConfig actorEc; actorEc.visibilityTester = false; actorEc.distanceBlocks = 32.f; ir.configure(actorEc); ir.begin();
++  int actorToken = 0; ctx.actor = &actorToken; ctx.cullBehind = true; ctx.hasForward = true; ctx.forward = {0, 0, -1};
++  Mat4 behindModel = Mat4::identity(); behindModel.at(2, 3) = 10.f;
++  CHECK(!ir.submit(mesh, behindModel, 0xFFFFFFFF, ctx)); CHECK(ir.queued(mesh) == 0);
++  Mat4 nearModel = Mat4::identity(); nearModel.at(2, 3) = -20.f;
++  CHECK(ir.submit(mesh, nearModel, 0xFFFFFFFF, ctx)); CHECK(ir.queued(mesh) == 1);
+   // bitmask cache + occlusion graph
+   std::vector<uint8_t> solid(4096, 1), air(4096, 0), wall(4096, 0); for (int y = 0; y < 16; ++y) for (int z = 0; z < 16; ++z) wall[size_t((y * 16 + z) * 16 + 8)] = 1;
+   auto bs = BitmaskOccupancyCache::compute(solid.data()), ba = BitmaskOccupancyCache::compute(air.data()), bw = BitmaskOccupancyCache::compute(wall.data());
+@@ -273,6 +282,56 @@
+   ez.onBindFramebuffer(GL_FRAMEBUFFER, 7); CHECK(ez.onInvalidate(GL_FRAMEBUFFER, 2, att));
+ }
+ 
++static void testActorCulling() {
++  std::printf("actor distance / conservative behind-camera / player policy\n");
++  EntityConfig ec; ec.visibilityTester = false; ec.distanceBlocks = 32.f;   // distance-only mode
++  EntityVisibilityTester t; t.configure(ec);
++  EntityVisibilityTester::Context ctx; ctx.camPos = {0, 0, 0};
++  int actorToken = 0; ctx.actor = &actorToken;
++  const AABB nearBox{{-1, -1, -11}, {1, 1, -9}};
++  const AABB farBox{{-1, -1, -100}, {1, 1, -98}};
++  auto r = t.test(nearBox, ctx); CHECK(r.verdict == EntityVisibilityTester::Verdict::Visible);
++  r = t.test(farBox, ctx); CHECK(r.verdict == EntityVisibilityTester::Verdict::Hidden && r.outOfRange);
++
++  // The whole box is behind the camera plane: safe to reject in distance-only mode.
++  ctx.cullBehind = true; ctx.hasForward = true; ctx.forward = {0, 0, -1};
++  const AABB behindBox{{-1, -1, 9}, {1, 1, 11}};
++  r = t.test(behindBox, ctx); CHECK(r.verdict == EntityVisibilityTester::Verdict::Hidden && r.behindCamera);
++  // A box crossing the plane, or one whose bounding sphere reaches the plane,
++  // must not be rejected by this conservative test.
++  const AABB crossingBox{{-1, -1, -10}, {1, 1, 30}};
++  r = t.test(crossingBox, ctx); CHECK(r.verdict == EntityVisibilityTester::Verdict::Visible && !r.behindCamera);
++  ctx.forward = {0, 0, 0};                         // no usable direction: behind-culling fails open, distance remains active
++  r = t.test(behindBox, ctx); CHECK(r.verdict == EntityVisibilityTester::Verdict::Visible && !r.behindCamera);
++  r = t.test(farBox, ctx); CHECK(r.verdict == EntityVisibilityTester::Verdict::Hidden && r.outOfRange);
++
++  // Player protection is opt-in and requires an explicit exact-build validation flag.
++  ctx.cullBehind = false; ctx.hasForward = false; ctx.protectPlayers = true;
++  bool classifierCalled = false;
++  ctx.isPlayer = [&](const void* p) { classifierCalled = true; return p == ctx.actor; };
++  ctx.playerClassifierValidated = false;
++  r = t.test(farBox, ctx); CHECK(r.verdict == EntityVisibilityTester::Verdict::Visible && r.failOpen && !classifierCalled);
++  ctx.playerClassifierValidated = true;
++  r = t.test(farBox, ctx); CHECK(r.verdict == EntityVisibilityTester::Verdict::Visible && r.playerProtected && classifierCalled);
++  classifierCalled = false; ctx.isPlayer = [&](const void*) { classifierCalled = true; return false; };
++  r = t.test(farBox, ctx); CHECK(r.verdict == EntityVisibilityTester::Verdict::Hidden && r.outOfRange && classifierCalled);
++  ctx.isPlayer = nullptr;
++  r = t.test(farBox, ctx); CHECK(r.verdict == EntityVisibilityTester::Verdict::Visible && r.failOpen);
++  ctx.actor = nullptr; ctx.isPlayer = [](const void*) { return true; };
++  r = t.test(farBox, ctx); CHECK(r.verdict == EntityVisibilityTester::Verdict::Visible && r.failOpen);
++  ctx.actor = &actorToken; ctx.isPlayer = [](const void*) -> bool { throw 42; };
++  r = t.test(farBox, ctx); CHECK(r.verdict == EntityVisibilityTester::Verdict::Visible && r.failOpen);
++
++  // Invalid actor data fails open instead of producing a speculative cull.
++  ctx.protectPlayers = false; ctx.cullBehind = true; ctx.hasForward = true; ctx.forward = {0, 0, -1};
++  const float nan = std::numeric_limits<float>::quiet_NaN();
++  r = t.test({{nan, 0, 9}, {1, 1, 11}}, ctx); CHECK(r.verdict == EntityVisibilityTester::Verdict::Visible && r.failOpen);
++  const float huge = std::numeric_limits<float>::max();
++  r = t.test({{-huge, -1, 9}, {huge, 1, 11}}, ctx); CHECK(r.verdict == EntityVisibilityTester::Verdict::Visible && r.failOpen);
++  EntityConfig badDistance = ec; badDistance.distanceBlocks = -1.f; t.configure(badDistance);
++  r = t.test(nearBox, ctx); CHECK(r.verdict == EntityVisibilityTester::Verdict::Visible && r.failOpen);
++}
++
+ static void testMenu() {
+   std::printf("menu bindings\n");
+   AmpereLiteConfig c; for (auto& b : menu::bindings()) { CHECK(!b.get(c).empty()); auto before = b.get(c); AmpereLiteConfig d = c; b.set(d, b.get(c)); CHECK(b.get(d) == before); }
+@@ -401,6 +460,6 @@
+ }
+ 
+ int main() {
+-  testMath(); testMesh(); testMeshColours(); testCache(); testGenAndDistant(); testHZB(); testCulling(); testPoolAllocator(); testASTC(); testSmall(); testEntities(); testMenu(); testSigAndSniffer(); testPresetsGovernorSniffer(); testCacheMaintenance();
++  testMath(); testMesh(); testMeshColours(); testCache(); testGenAndDistant(); testHZB(); testCulling(); testPoolAllocator(); testASTC(); testSmall(); testEntities(); testActorCulling(); testMenu(); testSigAndSniffer(); testPresetsGovernorSniffer(); testCacheMaintenance();
+   std::printf("\n%d checks, %d failures\n", checks, fails); return fails ? 1 : 0;
+ }

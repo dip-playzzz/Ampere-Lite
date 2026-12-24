@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // LOD terrain renderer: fixed VRAM pool with LRU eviction, async mesh builds (Priority::Lowest), dithered
 // cross-fade between levels, dynamic depth bias, GPU-driven culling + HZB, ASTC virtual-texture colour map.

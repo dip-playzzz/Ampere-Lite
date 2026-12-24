@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // Hierarchical-Z occlusion culling: a max-depth mip pyramid built every N frames; each AABB costs one
 // conservative texel test instead of a ray cast. A CPU reference implementation (used by the entity path,

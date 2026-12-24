@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 """Release guard for the LeviMC catalog (lip.toml + .mcmod). Standard library only (Python 3.11+).
 
   python3 tools/verify_release.py meta [tag]        lip.toml / manifest.json / tag / logo agree with each other
@@ -51,7 +53,12 @@ def meta(tag):
     check(u.startswith('https://{{id}}/releases/download/v{{version}}/') and u.endswith('.mcmod'), 'asset URL uses {{id}} and v{{version}} placeholders and ends in .mcmod')
     check(asset_name(lip) == 'AmpereLite.mcmod', f'asset file name "{asset_name(lip)}" matches what tools/package.sh writes (AmpereLite.mcmod)')
     check(os.path.isfile(os.path.join(ROOT, 'README.md')), 'README.md exists (it is the full listing page)')
-    check(any(os.path.isfile(os.path.join(ROOT, n)) for n in ('LICENSE', 'LICENSE.md', 'LICENSE.txt')), 'a LICENSE file exists', warn=True)
+    lic = os.path.join(ROOT, 'LICENSE'); text = open(lic, errors='replace').read() if os.path.isfile(lic) else ''
+    check('GNU GENERAL PUBLIC LICENSE' in text and 'Version 3, 29 June 2007' in text and len(text) > 30000, 'LICENSE is the full GNU GPL v3 text')
+    nt = os.path.join(ROOT, 'NOTICE.md'); note = open(nt, errors='replace').read() if os.path.isfile(nt) else ''
+    check('GPL-3.0-only' in note, 'NOTICE.md exists and names GPL-3.0-only')
+    # Fluidium (the code this started from) has no licence: a RELEASE must not go out until the maintainer recorded the author's permission.
+    check('MAINTAINER ACTION REQUIRED' not in note, 'NOTICE.md: permission for the Fluidium-derived parts is recorded (marker removed)', warn=not tag)
 
 def package(path):
     lip, man = load()

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 // AmpereLite - LeviLauncher / Preloader native mod entry point.
 #include <atomic>
 #include <memory>

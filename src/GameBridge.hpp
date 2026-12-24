@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // Hook layer: EGL/GLES interception (version independent) and the optional signature-driven camera/chunk hooks
 // (need per-version signatures + struct offsets in config.gameBridge; unconfigured hooks stay passive).

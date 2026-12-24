@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // Velocity-based prefetch: extrapolates the camera (elytra, horse, boat) and lists the LOD chunks it will
 // need before they enter the frustum, so the horizon never pops in at speed.

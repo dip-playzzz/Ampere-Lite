@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // Watches frame time in a sliding window and steers LOD distance, entity distance, dynamic resolution and
 // speculative-cache distance. External limiters (thermal, battery, memory) apply a multiplicative cap.

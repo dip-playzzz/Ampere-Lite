@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // Priority job system. LOD work uses Priority::Lowest and runs on the little cores
 // (lowest cpu_capacity) with a nice value bump so it never steals time from the render thread.

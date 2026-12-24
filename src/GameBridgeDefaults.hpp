@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // Default signature lists for GameBridge. NOTHING here is a silent placeholder: every entry is either a real pattern with its
 // provenance, or a commented-out entry that names the symbol and says why it is missing.

@@ -1,4 +1,4 @@
-# Ampere Lite 1.3.2 — LeviLauncher native mod (arm64-v8a)
+# Ampere Lite 1.4.2 — LeviLauncher native mod (arm64-v8a)
 
 Ampere Lite (a fork of Fluidium) is a `preload-native` mod for LeviLauncher/Preloader: aggressive culling plus
 Distant-Horizons-style LOD for mobile TBDR GPUs. One Mod Menu module per optimisation family; everything is also in `config/config.json`.
@@ -12,11 +12,36 @@ and `AmpereLite-<version>.levipack` (manual import, identical contents) and atta
 2. Publish a release with tag `vX.Y.Z` (target = the branch with these files). CI fails early if the tag, `lip.toml` and the manifest disagree
    (`tools/verify_release.py meta`), and checks the archive layout, the ARM64 ELF and the file name after packaging (`tools/verify_release.py package`).
 3. First release only: add `dip-playzzz/Ampere-Lite` to `content/mods/repos.txt` in LiteLDev/liteldev.github.io with a pull request. Later releases need no PR.
-Add a `LICENSE` file before publishing (the check warns while it is missing).
+`LICENSE` (GPL-3.0) and `NOTICE.md` must be present; the release build also refuses to publish while `NOTICE.md` still carries the "MAINTAINER ACTION REQUIRED" marker (see License).
+
+## License
+Ampere Lite is licensed under the **GNU General Public License v3.0 only** (`GPL-3.0-only`): see `LICENSE`. Copyright, provenance and third-party components are listed in `NOTICE.md`.
+Source files carry an SPDX header (`tools/add_spdx.py` adds it, `--check` verifies it). Contributions are accepted under the same licence.
+Ampere Lite began as a fork of Fluidium 1.0.1 by Craftandoof, which was published without a licence; `NOTICE.md` has a marker that must be resolved (Craftandoof's permission recorded) before a release can be published.
 
 ## Credits
 - **dip-playzzz**: AmpereLite 1.1.0 (rename, Minecraft 1.26.66 update, Dimensity 6300 / Mali profile, repo and CI)
 - **Craftandoof**: original creator of Fluidium
+
+## 1.4.2: maintenance tools
+Static analysis only; nothing here runs the game. No mod code changed in this release.
+
+- `tools/check_game_update.py [--catalog X] libminecraftpe.so` checks the resolution-hook pattern and function structure; with a function catalog of the same build (`--catalog` zip or folder) it also
+  refuses a catalog for another build (GNU build ids must match) and confirms the match is a real function start. `tools/make_signature.py LIB RVA [--auto] [--also LIB2 ...]` builds a
+  version-tolerant pattern from a function address (branch targets, page addresses and the like are wildcarded, struct offsets kept exact) and reports its match count in other builds.
+  Check on the real builds: a 32-byte pattern generated from the 26.71 function matches exactly once in 26.71, 26.70 and 26.66, at the same three addresses as the mod's 192-byte pattern
+  (`0x1183cab4`, `0x11816800`, `0x11931088`). That is evidence the same function is hooked on all three, not proof it is the right one. Tests: `tests/tools_test.py` (run in CI).
+
+## 1.4.1: PowerVR support, and a scene-end bug in the Mali profile
+- **PowerVR device profiles.** `GpuInfo.hpp` identifies the GPU from `GL_RENDERER` / `GL_VENDOR` (pure string logic, unit-tested). Classes: `powervr-low` (Rogue Series 5-9: GE8320, GE8322, GM9446, GX6250, G6430 ...),
+  `powervr-mid` (B-Series BXE / BXM, or a PowerVR whose family could not be read). BXS, C-Series (CXT) and D-Series (DXT) are strong GPUs and get no caps, like Adreno and newer Mali.
+  Caps are clamp-only (they never raise a value you lowered). They switch off the depth copy (HZB), occlusion queries, depth prepass and compute meshlet culling, shrink the memory pools and LOD range, and (powervr-low) use the strict thermal curve and a 1.5 ms own-CPU budget.
+  The PowerVR numbers are starting points, not measurements: no PowerVR device has run this build.
+- **GPU report line.** At start-up the log gets one `GPU report: ...` line: GL version, vendor, renderer, detected GPU and model, compute / ASTC / PVRTC / sparse / multi-draw support and the compute limits. Paste it when a GPU needs support.
+- **Bug fixed (affected the Mali profile since 1.1.2).** The scene-end pass (LOD, HZB, culling, prepass) is triggered by the early-Z hook, which was enabled only by `prepass.predictiveEarlyZ || culling.hzb`.
+  The Mali profile switched off both, so on Mali the scene-end pass never ran: LOD stayed dead even with Distant Generation on. The trigger is now on whenever LOD is enabled (`sceneEndDetectionWanted`), the profiles no longer touch `predictiveEarlyZ`, and a regression test covers every profile.
+  If you noticed a big FPS gain on Mali from 1.1.2 on, part of it may have come from this pass being silently off; with the fix it runs again whenever it has LOD data (Distant Generation, or chunk events), still gated off when idle.
+- Menu label is now "Auto device profile (Mali / PowerVR caps)".
 
 ## 1.3.2: new logo
 Minimal monochrome mark: a solid bolt (the ampere) inside a thin outline ring (the "Lite" version). `package/icon.png` is the icon the launcher shows (256x256);

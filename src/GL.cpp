@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #include "GL.hpp"
 #include <cstdlib>
 #include <cstring>
@@ -34,12 +36,19 @@ bool load(ProcResolver r) {
     if (!std::strcmp(e, "GL_KHR_texture_compression_astc_ldr")) gApi.hasASTC = true;
     else if (!std::strcmp(e, "GL_EXT_sparse_texture")) gApi.hasSparse = true;
     else if (!std::strcmp(e, "GL_EXT_multi_draw_indirect")) gApi.hasMultiDrawIndirect = true;
+    else if (!std::strcmp(e, "GL_IMG_texture_compression_pvrtc")) gApi.hasPVRTC = true;
   }
   if (const char* r = reinterpret_cast<const char*>(gApi.glGetString(GL_RENDERER))) gApi.renderer = r;
-  gApi.isMali = gApi.renderer.find("Mali") != std::string::npos;
-  if (gApi.isMali) { auto p = gApi.renderer.find("-G"); if (p != std::string::npos) gApi.maliModel = std::atoi(gApi.renderer.c_str() + p + 2); }
+  if (const char* v = reinterpret_cast<const char*>(gApi.glGetString(GL_VENDOR))) gApi.vendor = v;
+  gApi.gpu = classifyRenderer(gApi.renderer, gApi.vendor);
+  gApi.isMali = gApi.gpu.vendor == GpuVendor::Mali; gApi.maliModel = gApi.isMali ? gApi.gpu.model : 0;
   gApi.hasConservativeQuery = gApi.major >= 3;   // GL_ANY_SAMPLES_PASSED_CONSERVATIVE is core in ES 3.0
-  FL_LOGI("GL ES {}.{} renderer=\"{}\" compute={} astc={} sparse={} mdi={}", gApi.major, gApi.minor, gApi.renderer, gApi.hasCompute, gApi.hasASTC, gApi.hasSparse, gApi.hasMultiDrawIndirect);
+  GLint maxTex = 0, wgInv = 0, ssboBlocks = 0;      // one line users can paste when a GPU needs support: identity + the limits the compute passes depend on
+  gApi.glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTex);
+  if (gApi.hasCompute) { gApi.glGetIntegerv(GL_MAX_COMPUTE_WORK_GROUP_INVOCATIONS, &wgInv); gApi.glGetIntegerv(GL_MAX_COMPUTE_SHADER_STORAGE_BLOCKS, &ssboBlocks); }
+  FL_LOGI("GPU report: ES {}.{} vendor=\"{}\" renderer=\"{}\" gpu={} model={} | compute={} (max invocations {}, SSBO blocks {}) astc={} pvrtc={} sparse={} mdi={} maxTex={}",
+          gApi.major, gApi.minor, gApi.vendor, gApi.renderer, gpuVendorName(gApi.gpu.vendor), gApi.gpu.model, gApi.hasCompute, wgInv, ssboBlocks,
+          gApi.hasASTC, gApi.hasPVRTC, gApi.hasSparse, gApi.hasMultiDrawIndirect, maxTex);
   return true;
 }
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // Sleep detection: when the camera (and every visible entity) is still for N frames, culling is skipped
 // entirely and last frame's visible list is reused.

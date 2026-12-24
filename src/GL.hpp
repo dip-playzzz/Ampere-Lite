@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // Minimal runtime-resolved OpenGL ES 3.1 API table. Nothing is linked: every entry is looked up through
 // eglGetProcAddress / dlsym at runtime so the mod loads even if a function is missing (feature then disabled).
@@ -6,6 +8,7 @@
 #include <string>
 #include <vector>
 #include "Common.hpp"
+#include "GpuInfo.hpp"
 
 #define FL_GL_FUNCS(X) \
   X(glCreateShader) X(glShaderSource) X(glCompileShader) X(glGetShaderiv) X(glGetShaderInfoLog) X(glDeleteShader) \
@@ -37,6 +40,9 @@ struct Api {
   bool hasMultiDrawIndirect = false; // GL_EXT_multi_draw_indirect
   bool hasConservativeQuery = false;
   std::string renderer;              // GL_RENDERER string, e.g. "Mali-G57 MC2"
+  std::string vendor;                // GL_VENDOR string
+  GpuInfo gpu;                       // parsed from renderer + vendor (see GpuInfo.hpp)
+  bool hasPVRTC = false;
   bool isMali = false;
   int maliModel = 0;                 // 57 for Mali-G57, 0 when unknown / not Mali
 };

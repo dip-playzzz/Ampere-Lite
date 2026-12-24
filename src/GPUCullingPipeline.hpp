@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // GPU-driven culling. The CPU only uploads the candidate list and issues ONE compute dispatch; the GPU
 // runs frustum + HZB tests and writes DrawElementsIndirectCommand records (instanceCount = 0 or 1).

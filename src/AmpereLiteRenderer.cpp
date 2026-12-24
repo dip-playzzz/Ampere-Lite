@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #include "AmpereLiteRenderer.hpp"
 #include <thread>
 #include <chrono>
@@ -69,7 +71,7 @@ void AmpereLiteRenderer::applyPendingConfig() {
   mCfg = c;
   mLod.configure(c); mDistant.configure(c.distantGeneration); mPrepass.configure(c.prepass); mAdaptive.configure(c.adaptive);
   mThermal.configure(c.power); mSleep.configure(c.sleep); mPrefetch.configure(c.prefetch); mBitmask.configure(c.speculative);
-  mInstanced.configure(c.entities); mEntityTester.configure(c.entities); mEarlyZ.setEnabled(c.prepass.predictiveEarlyZ || c.culling.hzb);
+  mInstanced.configure(c.entities); mEntityTester.configure(c.entities); mEarlyZ.setEnabled(sceneEndDetectionWanted(c));
   mMemory.configure(c.memoryPressure, c.lod.vramPoolMB);
   if (!mMemory.active()) mQuality.vramPoolMB = c.lod.vramPoolMB;
   mCull.temporal().configure(c.culling.temporalReuse, c.culling.temporalMaxReuseFrames);
@@ -113,7 +115,7 @@ bool AmpereLiteRenderer::initGl() {
   if (!gl::load()) { FL_LOGE("GLES entry points unavailable; AmpereLite rendering features disabled"); return false; }
   gl::StateGuard guard;   // resource creation binds buffers, VAOs and textures: give the game its GL state back afterwards
   auto& a = gl::api();
-  mDevice = DeviceProfile::classify(a.isMali, a.maliModel);
+  mDevice = DeviceProfile::classify(a.gpu);
   if (mCfg.general.deviceProfile && mDevice != DeviceClass::Generic) {
     FL_LOGI("device profile: {} (GPU \"{}\")", DeviceProfile::name(mDevice), a.renderer);
     applyPendingConfig();   // re-derive mCfg with the caps before any GPU resource is sized

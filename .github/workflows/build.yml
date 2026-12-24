@@ -14,6 +14,10 @@ jobs:
       - name: Release metadata
         env: { TAG: "${{ github.event.release.tag_name }}" }
         run: python3 tools/verify_release.py meta "$TAG"
+      - name: Licence headers
+        run: python3 tools/add_spdx.py --check
+      - name: Maintenance tool tests
+        run: python3 tests/tools_test.py
       - name: Device profile test
         run: g++ -std=c++20 -Wall -I src tests/device_profile_test.cpp -o /tmp/dp && /tmp/dp
 

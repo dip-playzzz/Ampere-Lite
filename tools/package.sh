@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 # Usage: tools/package.sh <path/to/libamperelite.so> [out-dir]
 # Writes out-dir/AmpereLite.mcmod            (LeviMC catalog; the name must match lip.toml and stays the same on every release)
 #        out-dir/AmpereLite-<version>.levipack (manual import; identical contents)

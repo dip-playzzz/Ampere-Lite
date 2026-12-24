@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // Table that maps every Mod Menu entry to a field of AmpereLiteConfig. One menu module per optimisation family.
 #include <functional>
@@ -75,7 +77,7 @@ inline const std::vector<Binding>& bindings() {
   static const std::vector<Binding> b = {
     B("amperelite.general", "debugOverlay", "Debug stats in log", &AmpereLiteConfig::general, &GeneralConfig::debugOverlay),
     B("amperelite.general", "verboseLog", "Verbose log", &AmpereLiteConfig::general, &GeneralConfig::verboseLog),
-    B("amperelite.general", "deviceProfile", "Auto device profile (Mali caps)", &AmpereLiteConfig::general, &GeneralConfig::deviceProfile),
+    B("amperelite.general", "deviceProfile", "Auto device profile (Mali / PowerVR caps)", &AmpereLiteConfig::general, &GeneralConfig::deviceProfile),
     presetBinding(),
     B("amperelite.general", "workBudgetMs", "Own CPU budget (ms, 0 = off)", &AmpereLiteConfig::general, &GeneralConfig::workBudgetMs, 0.f, 10.f),
 

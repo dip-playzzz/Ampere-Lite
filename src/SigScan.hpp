@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // Byte-pattern resolver with wildcards and an ordered fallback list, in the style of mtbinloader2's lib.rs
 // (several patterns per target, newest game version first, wildcarded variants as fallback).

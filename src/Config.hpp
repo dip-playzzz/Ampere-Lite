@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 dip-playzzz and contributors; derived in part from Fluidium 1.0.1 (Craftandoof). See NOTICE.md.
 #pragma once
 // AmpereLite configuration. One struct per optimisation family so the Mod Menu and the launcher's
 // config UI (generated from the JSON schema) expose them as separate, independent groups.
@@ -138,5 +140,9 @@ struct AmpereLiteConfig {
   MemoryPressureConfig memoryPressure;
   GameBridgeConfig gameBridge;
 };
+
+// The scene-end pass (LOD, HZB, culling, prepass) is triggered by the early-Z hook watching the game's depth invalidation.
+// The hook must stay on whenever anything depends on that pass; device profiles may switch features off but never this trigger.
+inline bool sceneEndDetectionWanted(const AmpereLiteConfig& c) { return c.lod.enabled || c.prepass.predictiveEarlyZ || c.culling.hzb; }
 
 }  // namespace fl
